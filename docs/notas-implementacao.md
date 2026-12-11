@@ -133,7 +133,7 @@ Consultadas em 2026-12-11 para tentar fechar a lacuna do DV:
 
 | Regra | Fonte primária | Fontes de apoio |
 |---|---|---|
-| **Algoritmo** do DV | **não documentado** — única menção: Manual decisão adm./judicial, p. 7 ("módulo 11") | Anexo I, `RN DPS_NFS-e`!D7 (E1263) e !D170 (E0042) exigem validar; nenhum vetor real disponível (§7) |
+| **Algoritmo** do DV | **não documentado em texto** — única menção oficial: Manual decisão adm./judicial, p. 7 ("módulo 11"). **Validado empiricamente** em §7.1 contra chave real de DANFSe | Anexo I, `RN DPS_NFS-e`!D7 (E1263) e !D170 (E0042) exigem validar |
 | Composição da chave (50 díg.) | **XSD 1.01, `tiposSimples`:31–43 (`TSIdNFSe`)**; Anexo I, `LEIAUTE DPS_NFS-e `!H5 e `RN DPS_NFS-e`!D7 | Manual decisão adm./judicial, p. 7 (mesma formação); `tiposSimples_v1.00.xsd`:48–58 |
 | Regras que **exigem** validar o DV | Anexo I, `RN DPS_NFS-e`!D7/H7 (**E1263**) e !D170/H170 (**E0042**) | Contrato:164–165 (pattern) |
 | Assinatura XMLDSig | XSD 1.01, `tiposComplexos`:9/:739 e `tiposEventos`:14/:72; `xmldsig-core-schema.xsd` | Swaggers (padrão XMLDSig); Anexo I, `RN_RECEPCAO_DPS`!A2:A9; Contrato:118–122 |
@@ -161,29 +161,84 @@ Consultadas em 2026-12-11 para tentar fechar a lacuna do DV:
 
 Achados do mapeamento (T01) — ainda não consolidados nas seções acima:
 
+### 7.1 Crítico real obtido (DANFSe do validador nacional, 2026-12-11)
+
+> **Dados anonimizados de propósito.** A chave real, os CNPJs, o número da NFS-e, o município e as
+> datas deste crítico ficam **fora deste repositório**, em arquivo local não versionado
+> (`~/Documents/Thorgus/NFSe/vetores/chave-danfse-2026-12-11.md`), porque o documento é uma nota
+> fiscal efetivamente emitida entre duas empresas reais. As conclusões abaixo não dependem de
+> publicar esses valores.
+
+Crítico único: um DANFSe v2.0 gerado pelo validador nacional para uma **NFS-e Gerada** em produção,
+baixado em 2026-12-11. É o primeiro crítico verdadeiro do projeto: a **composição e o DV passam de
+hipótese a fato verificável**.
+
+Decomposição conferida **campo a campo contra o que o documento imprime** (valores omitidos):
+
+| Posição | O que se confirmou |
+|---|---|
+| 1–7 Cód.Mun. | igual ao código IBGE do município do **emitente** impresso no DANFSe (e presente em Anexo A, `TAB.MUN_IBGE`) |
+| 8 Amb.Ger. | igual ao "Ambiente Gerador" impresso |
+| 9 Tp.Inscr. | `2`, coerente com emitente pessoa jurídica (CNPJ) |
+| 10–23 Inscrição | igual ao **CNPJ do emitente** (14 posições) — **não** o do tomador |
+| 24–36 nNFSe | igual ao "Número da NFS-e" impresso, completado com zeros à esquerda até 13 |
+| 37–40 AnoMes | ano/ mês da **data de emissão**, **não** da competência (no crítico são meses distintos, o que decide a questão) |
+| 41–49 Cód.Num. | 9 posições aleatórias, sem contraparte impressa |
+| 50 DV | reproduzido pelo cálculo abaixo |
+
+Isso decide três dúvidas que os materiais de terceiros deixavam em aberto: a inscrição é a do
+**emitente**; o município é o do **emitente** (o tomador tem município em UF diferente e não
+aparece na chave — o que sepulta a alegação "município de incidência" do primeiro validador); e
+`AnoMes` é de **emissão**, não de competência.
+
+Cálculo do DV que reproduz o dígito real:
+
+1. Tome os 49 primeiros caracteres.
+2. Multiplique cada dígito por pesos **2, 3, 4, 5, 6, 7, 8, 9** aplicados ciclicamente, começando
+   peso 2 no **último** dígito (posição 49) e avançando da direita para a esquerda, reiniciando em
+   2 depois de 9.
+3. Some os produtos e calcule `resto = soma % 11`. No crítico, `resto = 2`.
+4. `DV = 11 − resto` → **9**, que casa com o dígito 50 do documento.
+   Convenção idêntica à do CNPJ: aplicando o mesmo cálculo às duas inscrições impressas
+   (emitente e tomador), os dígitos verificadores conferem — o que valida a implementação local do
+   módulo 11 e confirma que o documento é íntegro.
+   **Casos-limite não decididos por um único crítico:** resto 0 e resto 1 (DV = 0?) e resto 10
+   (DV = 1 ou 10→0?). A fórmula crua produz valores não-dígito nesses casos, logo existe um clamp,
+   mas seu valor não é observável com `resto = 2`. Requer a regra escrita na NT ou mais críticos
+   (~1/11 de chance por chave) — anotar em T02, não adivinhar.
+
+Sob o mesmo esquema, as fontes anteriores falham: a chave do blog (esperado `0`, calcula `7`) e o
+fixture do contrato (esperado `0`, calcula `7`). **Ambos são fabricados/placeholders.**
+
+### 7.2 Defeito no contrato do simulador
+
+`Contrato:74` e `:405` usam `25075072211222333000181000000000000126111234567890`, cuja composição é
+plausível mas cujo **DV é inválido** (o algoritmo verificado exige `7`, o exemplo traz `0`).
+Consequência: qualquer teste de fase 3 que use esse exemplo como chave legítima, ou que valide DV,
+falha contra a nossa própria doc de exemplo. Corrigir os exemplos do contrato exige decisão do
+usuário (o contrato é a fonte de verdade do comportamento) — **fora do escopo desta feature**.
+
+
 - **DV:** a única frase do material local é "O dígito verificador deve ser calculado segundo o
-  algoritmo do módulo 11" (Manual decisão adm./judicial, p. 7). **Não há pesos, nem tratamento
-  do resto, nem caso de resto 10/1** em lugar algum. Provável origem da regra completa: módulo 11
-  com pesos 2..9 como na NF-e — **hipótese a confirmar, não implementar sem fonte**.
+  algoritmo do módulo 11" (Manual decisão adm./judicial, p. 7). **Nenhum texto oficial dá os pesos
+  nem o tratamento do resto** — o algoritmo registrado em §7.1 vem de validação empírica, não de
+  documento.
   **Varredura exaustiva de 2026-12-11 (não refazer):** `~/Documents/Thorgus/NFSe/docs/`
   (6 PDFs, 8 XLSX, XSDs 1.00/1.01 e o zip `nfse-esquemas_xsd-v1-01-20260209.zip`, que contém
   apenas os 20 XSDs), `~/Downloads` (72 PDFs) e busca por nome em `~/Documents`, `~/Desktop`,
-  `~/Public`. Único achado de "chave de acesso" fora do padrão: uma DANFE (47 dígitos) e duas
-  Nenhum descreve o cálculo do DV da chave de 50 dígitos.
+  `~/Public`. Único achado de "chave de acesso" fora do padrão: uma DANFE (47 dígitos) e faturas
+  `chnfcom` municipais (47). Nenhum descreve o cálculo do DV da chave de 50 dígitos.
   **A lacuna é só do algoritmo, não da composição** (esta tem fonte oficial — ver §1.3/§2).
 - **DV é obrigatório validar, não opcional:** o Anexo I exige verificação do DV como regra de
   rejeição — `RN DPS_NFS-e`!D7 (identificador da NFS-e ≠ concatenação, inclusive DV) → **E1263**,
   e `RN DPS_NFS-e`!D170 ("Chave de NFS-e a ser substituída é inválida. 1 - **Verificar DV** da
   chave … 2 - Verificar a correspondência exata dos campos Cód.Mun./Tipo de Inscrição/Inscrição")
   → **E0042**. Logo, "o simulador não valida DV" não é opção compatível com a regra oficial.
-- **Não existe vetor real de DV em material algum.** As 50 posições aparecem só como
-  `pattern`; os swaggers oficiais (`docs/official/swagger/*.json`) não contêm **nenhuma** chave de
-  50 dígitos. Os dois únicos exemplos (`Contrato:74` e `:405`) são fixture nosso da fase 1: a
-  decomposição bate com a formação oficial (2507507 / amb 2 / tpInscr 2 / 11222333000181 /
-  nNFSe 0000000000001 / AAMM 2611 / códNum 123456789 / DV 0), mas **nenhuma variante de módulo 11
-  (pesos 2..9 nos dois sentidos, resto cru) produz DV=0** — o dígito foi posto como placeholder.
-  Consequência para T02: o cross-check com o contrato **não serve como prova** do algoritmo; é
-  preciso obter ao menos uma chave real emitida em produção/restrita, ou a fórmula oficial.
+- **Vetores:** os swaggers oficiais (`docs/official/swagger/*.json`) não contêm **nenhuma** chave de
+  50 dígitos — as 50 posições aparecem só como `pattern`. O único vetor verdadeiro é o DANFSe de
+  §7.1; os exemplos do contrato (`Contrato:74` e `:405`) são fixture da fase 1 com DV placeholder
+  (ver §7.2). Portanto o critério "cross-check com a chave de exemplo do contrato" **não prova** o
+  algoritmo e foi substituído pelo vetor real.
 - **Composição (fonte oficial, não mais só o manual):** `"NFS" + Cód.Mun.(7) + Amb.Ger.(1) +
   Tipo de Inscrição Federal(1) + Inscrição Federal(14) + No.NFS-e(13) + AnoMes Emis.(4) +
   Cód.Num.(9) + DV(1)` = 53 posições / 50 dígitos — XSD 1.01, `tiposSimples`:31–43 (`TSIdNFSe`,
