@@ -12,7 +12,7 @@ Runs natively on **Windows, Linux, and macOS (Intel/ARM)** with any coding agent
 ## Quick Start
 
 1. Copy `.harness/`, `AGENTS.md`, and `specs/` into your repository root.
-2. Initialize Git hooks, default state, and agent aliases (`QWEN.md`, `CLAUDE.md`):
+2. Initialize Git hooks and default state (coding agents read `AGENTS.md` natively):
    ```bash
    node .harness/cli.mjs init
    ```

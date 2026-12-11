@@ -106,20 +106,7 @@ function initHarness() {
 
   run('git config core.hooksPath .githooks');
 
-  const aliases = ['QWEN.md', 'CLAUDE.md'];
-  if (fs.existsSync('AGENTS.md')) {
-    for (const alias of aliases) {
-      if (!fs.existsSync(alias)) {
-        try {
-          fs.symlinkSync('AGENTS.md', alias);
-        } catch {
-          fs.copyFileSync('AGENTS.md', alias);
-        }
-      }
-    }
-  }
-
-  console.log('✅ Harness initialized (Git hooks, state files, and agent aliases ready).');
+  console.log('✅ Harness initialized (Git hooks and state files ready).');
 }
 
 function verifyState() {
