@@ -2,11 +2,12 @@
 - **Active Feature:** specs/002-extracao-regras
 - **SDD Phase:** Implementation (T01 concluído)
 - **Progress:** 1/5 tasks completed
-- **Last Commit:** docs(regras): avaliar fontes de terceiros e risco CNPJ alfanumérico [T01]
+- **Last Commit:** docs(regras): vetor real de DANFSe valida DV e composição [T01]
 - **Sensor Status:** pre-commit verde (lint, typecheck, pytest unit)
 
 ## Immediate Next Step
-- T02 - DV da chave de acesso (50 dígitos) → `docs/notas-implementacao.md` §3
+- T02 - DV da chave de acesso (50 dígitos) → `docs/notas-implementacao.md` §3, com base no vetor
+  real de §7.1; confirmar casos-limite do resto (mais DANFSe ou fórmula na NT) antes de fechar
 
 ## Critical Context (Do Not Forget)
 - Feature: extrair DV da chave + algoritmo de assinatura + códigos de evento dos manuais/XSD
@@ -25,7 +26,26 @@
   `~/Documents` nada têm (**não refazer**).
 - **OPÇÃO "NÃO VALIDAR DV" ESTÁ MORTA:** Anexo I `RN DPS_NFS-e`!D7 → **E1263** e !D170
   ("Verificar DV da chave … a ser substituída") → **E0042** exigem validar o DV.
-- **MATERIAIS DE TERCEIROS JÁ AVALIADOS (2 pastes do usuário, 2026-12-11) — não usar como vetor:**
+- **REGRA DE SIGILO (instrução do usuário, 2026-12-11):** NUNCA escrever no repositório dados de
+  crítico real (chave de 50 dígitos, CNPJs, número da NFS-e, municípios/datas do documento). O
+  DANFSe é uma nota efetivamente emitida entre empresas reais. Críticos transcritos ficam em
+  `~/Documents/Thorgus/NFSe/vetores/chave-danfse-2026-12-11.md` (**fora do repo, não versionar**).
+  No doc versionado: só posições, relações e conclusões.
+- **BREAKTHROUGH 2026-12-11 (T02 destravada):** usuário baixou um DANFSe real do validador
+  nacional (NFS-e Gerada, produção). A composição foi conferida **campo a campo** contra o impresso
+  e o DV reproduz sob **pesos 2..9 cíclicos começando no último dígito (direita→esquerda),
+  `DV = 11 − (soma % 11)`** — no crítico, resto 2 → DV 9 ✓. O mesmo cálculo valida os dois CNPJs
+  do documento (sanidade do módulo 11 local). Conclusões em `docs/notas-implementacao.md` §7.1.
+  Confirma também: inscrição/município são do **EMITENTE** (o tomador, em UF diferente, não
+  aparece na chave) e `AnoMes` é de **emissão**, não de competência — o que **enterra** a alegação
+  "município de incidência".
+- **AINDA ABERTO para T02:** casos-limite do resto (0, 1 e 10) **não distinguíveis com 1 vetor**.
+  Pedir ao usuário mais DANFSe (ou 1 chave com resto 0/1) **ou** a fórmula escrita na NT oficial.
+  Não chutar: registrar como regra condicionada.
+- **DEFEITO NO NOSSO CONTRATO:** `Contrato:74`/`:405` têm DV inválido (o algoritmo exige 7, está 0).
+  §7.2 do doc. Corrigir exemplo do contrato = decisão do usuário (contrato é fonte de verdade) →
+  **fora do escopo de 002**; levantar como item próprio.
+- **MATERIAIS DE TERCEIROS AVALIADOS (2 pastes, 2026-12-11) — não usar como vetor:**
   as chaves de exemplo são fabricadas. `3106200…160`: município 3106200 é real (Anexo A
   `TAB.MUN_IBGE` = Belo Horizonte/MG), mas o CNPJ embutido `51235800000112` tem DV inválido e
   **nenhuma variante de módulo 11** (pesos 2..9 em 3 ordens × 4 ajustes, sobre os 49 primeiros ou
@@ -42,10 +62,9 @@
 - **Corpus local esgotado para vetores reais:** nenhum XML de NFS-e Nacional em
   `~/Documents`/`~/Downloads`; `~/Downloads/esquemas-xsd-v1.01-20260209.zip` = cópia do que já está
   versionado; faturas `gvtinv_*` (inclusive dentro de `43442520000167-vivofixa.zip`) só têm
-  `chnfcom` municipal de 47 dígitos. Os únicos 50 dígitos locais são nosso próprio fixture
-  (`Contrato:74`/`:405`, DV=0 placeholder). **T02 só avança com fórmula oficial no portal ou chave
-  real emitida** — e o critério da spec "cross-check com chave de exemplo do contrato" precisa ser
-  reescrito, pois não prova o algoritmo. Perguntar ao usuário qual rota.
+  `chnfcom` municipal de 47 dígitos. **Situação mudou em 2026-12-11** com o DANFSe real acima —
+  existe 1 vetor. O critério da spec "cross-check com chave de exemplo do contrato" segue inútil
+  (fixture com DV placeholder) e será reescrito em T02.
 - **`docs/notas-implementacao.md` §1.5** registra a fonte de terceiros (validador de chave)
   que o usuário forneceu: corrobora composição e tpInscr, **errada** em "município de incidência"
   (oficial = emitente). Hipóteses dela ainda sem fonte oficial: pesos do módulo 11,
