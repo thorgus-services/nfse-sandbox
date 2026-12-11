@@ -1,15 +1,37 @@
-# Current State: Implementation — in progress
+# Current State: Implementation — complete
 - **Active Feature:** `specs/004-core`
-- **SDD Phase:** Implementation (`tasks.md` created)
-- **Progress:** 7/8 tasks completed
-- **Last Commit:** T07 — persistência SQLite com CQS (`core/store.py`)
-- **Sensor Status:** `uv run task lint/typecheck/test` e pre-commit passando
+- **SDD Phase:** Implementation complete (`tasks.md` 8/8)
+- **Progress:** 8/8 tasks completed
+- **Last Commit:** T08 — teste de boundary de importação (pureza) + verificação final
+- **Sensor Status:** `uv run task check` (85 testes) e pre-commit/pre-push passando
 
 ## Immediate Next Step
-- `next` — execute `T08 - Teste de boundary de importação (pureza) + verificação final`
+- `retro` — destilar lições em `.harness/lessons.md` e resetar o estado ativo.
+- Antes do retro, revisar e mesclar o PR de `feat/004-core` (rebase) se ainda aberto.
 
 ## Critical Context (Do Not Forget)
-- **T07 entregou `core/store.py` (único módulo com `sqlite3`):** `conectar(caminho)` abre
+- T08 entregou `tests/unit/core/test_import_boundary.py` (8 casos): lê o pacote com `ast`
+  (nenhum import executado) e faz valer a tabela de pureza de
+  `.harness/rules/architecture.md` — whitelist do layout canônico (raiz
+  `__init__/config/errors`; `core/*` da tabela; `certs/{__init__,generate,inspect}`; qualquer
+  módulo sob `api/`), stdlib puro para `core/{__init__,ids,codec,ports}` (proíbe módulos de
+  I/O e import dinâmico além de terceiros), exclusividade `sqlite3`→`core/store.py`,
+  `lxml`→`core/xsd.py`, `signxml`→`core/signature.py`,
+  `cryptography`→`certs/{generate,inspect}.py`, e `core` sem
+  `fastapi`/`pydantic`/`starlette`/`uvicorn` nem `nfse_sandbox.api`.
+  - Imports relativos são resolvidos pelo pacote do arquivo; o teste falha se aparecer
+    `__import__` ou `importlib.import_module`, para a varredura estática não ser burlável.
+  - `core/ports.py` é tratado como puro (stdlib) apesar de não estar na tabela explícita.
+    `core/signature.py` importa `nfse_sandbox.certs` (permitido pelo design §2.1).
+  - A whitelist já inclui módulos canônicos futuros (`rules`, `nfse`, `eventos`), então a
+    feature seguinte não precisa editá-la para criar módulos previstos.
+- AC #9 verificada por inspeção: `docs/notas-implementacao.md` §7.1 mantém o vetor real do
+  DANFSe fora do repositório (arquivo local não versionado); vetores de teste são sintéticos
+  (inscrição zerada) e o único vetor "real" citado é o placeholder do contrato, com DV
+  inválido. Não há camada `api/` nesta feature (nenhuma regra de negócio em borda).
+- Feature 004 completa 8/8; todos os critérios de aceite de `spec.md` marcados — o sensor
+  pre-commit exige tasks concluídas e AC verificados **no índice** (staged).
+- T07 entregou `core/store.py` (único módulo com `sqlite3`): `conectar(caminho)` abre
   em `isolation_level=None` (autocommit) com `PRAGMA foreign_keys = ON`; `criar_esquema(conn)`
   é `CREATE TABLE IF NOT EXISTS` idempotente. Quatro repositórios implementam os oito ports
   de `core/ports.py` — `RepositorioNfseSqlite` (`persistir`/`por_chave`/`existe`),
