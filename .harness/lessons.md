@@ -8,6 +8,7 @@
 - No `QWEN.md`/`CLAUDE.md` aliases at root: agents read `AGENTS.md` natively; `cli.mjs init` must not recreate them.
 
 ## Git & Workflow
+- `main` on `origin` is protected (direct push rejected). Never commit or push to `main`: create the feature branch `<type>/<NNN-slug>` at `spec` time and open a Pull Request against `main` once all feature tasks are verified.
 - `git filter-branch` also deletes rewritten paths from the working tree: restore local-only files from `refs/original/...` BEFORE deleting backup refs and purging objects.
 - After a PR is rebase-merged, the old branch's merge-base diverges: cherry-pick follow-up commits onto a fresh branch from updated `origin/main` instead of reusing the old branch.
 
