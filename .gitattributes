@@ -1,4 +1,4 @@
 # Material oficial: bytes intactos, sem normalização de EOL.
 # O core.autocrlf global (=input) converte CRLF->LF no commit; estes arquivos
-# devem permanecer byte-idênticos à origem gov.br (ver spec/official/README.md).
-spec/official/** -text
+# devem permanecer byte-idênticos à origem gov.br (ver docs/official/README.md).
+docs/official/** -text

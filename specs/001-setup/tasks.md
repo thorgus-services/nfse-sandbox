@@ -16,9 +16,9 @@
   - **Files:** `.harness/config.json`
   - **Acceptance:** pre-commit = lint + typecheck + unit; pre-push = `task check`; `node .harness/cli.mjs check --stage=pre-commit` e `--stage=pre-push` passam.
 
-- [x] **T04:** Material oficial em spec/official/
-  - **Files:** `spec/official/swagger/`, `spec/official/xsd/1.00/`, `spec/official/xsd/1.01/`, `spec/official/README.md`, `.gitattributes`
-  - **Acceptance:** 5 swaggers movidos (`git mv`); XSDs byte-idênticos na origem E nos blobs git (`spec/official/** -text` no .gitattributes neutraliza autocrlf=input); README com procedência, patch TSSerieDPS documentado e exclusão da MIT; sensores verdes.
+- [x] **T04:** Material oficial em docs/official/
+  - **Files:** `docs/official/swagger/`, `docs/official/xsd/1.00/`, `docs/official/xsd/1.01/`, `docs/official/README.md`, `.gitattributes`
+  - **Acceptance:** 5 swaggers movidos (`git mv`); XSDs byte-idênticos na origem E nos blobs git (`docs/official/** -text` no .gitattributes neutraliza autocrlf=input); README com procedência, patch TSSerieDPS documentado e exclusão da MIT; sensores verdes.
 
 - [x] **T05:** Upgrade para Python 3.15 (emenda, 2026-12-11)
   - **Files:** `pyproject.toml`, `.python-version`, `uv.lock`, `PLANO.md`, `README.md`, `.harness/rules/toolchain.md`
@@ -29,5 +29,9 @@
   - **Acceptance:** aliases removidos do repo; `cli.mjs init` não os recria; docs sem menção a aliases; sensores verdes.
 
 - [x] **T07:** Coerência para repo público: PLANO.md local-only
-  - **Files:** `.gitignore`, `AGENTS.md`, `README.md`, `.harness/rules/{README,architecture,testing}.md`, `spec/official/README.md`, `specs/001-setup/`, histórico git
+  - **Files:** `.gitignore`, `AGENTS.md`, `README.md`, `.harness/rules/{README,architecture,testing}.md`, `docs/official/README.md`, `specs/001-setup/`, histórico git
   - **Acceptance:** PLANO.md fora do histórico git e ignorado (permanece local); nenhum doc versionado depende de PLANO.md; sensores verdes; repo público coerente.
+
+- [x] **T08:** Reorganizar: spec/official/ → docs/official/ (elimina par confuso spec/specs)
+  - **Files:** `docs/official/`, `.gitattributes`, `NOTICE`, `README.md`, `specs/001-setup/`, `.harness/{lessons,state}`
+  - **Acceptance:** `git mv` com histórico preservado; todas as referências atualizadas; blobs byte-idênticos após a mudança do padrão `-text`; `specs/` (SDD) permanece; sensores verdes.
