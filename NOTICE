@@ -11,11 +11,15 @@ documentação pública oficial:
 - Swaggers oficiais (5 arquivos JSON): Sefin Nacional, ADN Contribuinte e
   ADN Parâmetros Municipais (exemplos datados de 30/11/2026), mantidos em
   docs/official/swagger/.
-- Esquemas XSD oficiais, versões 1.00 e 1.01 (fevereiro/2026; pacote NT 009
-  de 20/10/2026), mantidos com bytes intactos em docs/official/xsd/.
-- Manuais do Sistema Nacional NFS-e (ADN v1.1 de 03/11/2026) e anexos
-  (tabelas de municípios, serviços e parametrização) — referenciados, não
-  redistribuídos neste repositório.
+- Esquemas XSD oficiais, versões 1.00, 1.01 e 1.02, mantidos com bytes
+  intactos em docs/official/xsd/.
+- Anexos de layout oficiais (Anexo I–V; versões 1.00/1.01/1.02) em
+  docs/official/anexos-layout/ e anexos de domínio (A/B/C) em
+  docs/official/anexos-dominio/.
+- Manuais do Sistema Nacional NFS-e (ADN, contribuinte, CNC e decisão
+  administrativa/judicial) em docs/official/manuais/.
+- Nota Técnica SE/CGNFS-e nº 009, versão 1.02 (23/10/2026) em
+  docs/official/notas-tecnicas/.
 
 Os arquivos em docs/official/ NÃO são cobertos pela licença MIT deste
 repositório (ver LICENSE). São material do governo brasileiro, redistribuído
@@ -23,10 +27,11 @@ aqui apenas como referência técnica para desenvolvimento de integrações;
 consulte os termos de uso originais em gov.br/nfse.gov.br antes de qualquer
 outro uso. O código próprio do simulador (src/, scripts/, tests/) é MIT.
 
-Patch documentado: o pattern XSD oficial TSSerieDPS (`^0{0,4}\d{1,5}$`)
-contém `^`/`$` literais inválidos. Os arquivos oficiais permanecem intactos;
-a correção é aplicada apenas em memória no carregamento (ver
-docs/official/README.md e core/xsd.py).
+Patch documentado: no pacote XSD 1.01 o pattern oficial TSSerieDPS
+(`^0{0,4}\d{1,5}$`) contém `^`/`$` literais inválidos; os arquivos oficiais
+permanecem intactos e a correção é aplicada apenas em memória no carregamento
+(ver docs/official/README.md e core/xsd.py). O pacote 1.02 corrigiu o pattern
+na origem (`[0-9]{1,4}|[0-8][0-9]{4}`) e não requer patch.
 
 Este projeto não é afiliado, endossado ou mantido pela Receita Federal,
 pelo Comitê Gestor do NFS-e ou por qualquer órgão público. Não emite

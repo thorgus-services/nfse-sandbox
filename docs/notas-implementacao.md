@@ -28,7 +28,7 @@ as citações abaixo usam os nomes oficiais de arquivo. Cópias de trabalho loca
 
 ## 1. Inventário de fontes
 
-### 1.1 Manuais PDF (local: `docs/Manuais/`, não versionados)
+### 1.1 Manuais PDF (versionados em `docs/official/manuais/`)
 
 | Arquivo | Págs. | Data (metadado de criação) | Relevância |
 |---|---|---|---|
@@ -49,12 +49,28 @@ Observações de inventário:
   **não é confirmada pelos manuais** — ver §7.
 - `out21025` nos nomes de arquivo é typo do próprio material oficial ("out/2025").
 
-### 1.2 Anexos de layout (local: `docs/AnexosLayout/`, não versionados)
+### 1.2 Anexos de layout (versionados em `docs/official/anexos-layout/`)
 
 | Arquivo | Versão/data | Abas relevantes |
 |---|---|---|
 | `anexo_i-sefin_adn-dps_nfse-snnfse-v1-01-20260209.xlsx` | v1.01, 2026-02-09 | `RN_RECEPCAO_DPS`, `LEIAUTE DPS_NFS-e `, `RN DPS_NFS-e` |
 | `anexo_ii-sefin_adn-pedregevt_evt-snnfse-v1-01-20260122.xlsx` | v1.01, 2026-01-22 | `TIPO EVENTOS DE NFSe`, `RN EVENTOSxEVENTOS`, `LEIAUTE EVENTO_PED.REG.EVENTO`, `RN EVENTO_PED.REG.EVENTO` |
+| `anexo_i-sefin_adn-dps_nfse-snnfse-v1-02-20261210.xlsx` | v1.02, 2026-12-10 | `RN_RECEP_DPS`, `LEIAUTE DPS_NFS-e 1.02`, `RN DPS_NFS-e 1.02` |
+| `anexo-ii-sefin-adn-pedregevt-evt-snnfse-v1.02-20261208.xlsx` | v1.02, 2026-12-08 | `TIPO EVENTOS DE NFSe`, `RN EVENTOSxEVENTOS`, `LEIAUTE EVENTO_PED.REG.EVENTO`, `RN EVENTO_PED.REG.EVENTO` |
+
+Metadados dos anexos v1.02 (baixados em 2026-12-11, T02 da feature 003; **versionados** em
+`docs/official/anexos-layout/1.02/`, como os v1.01 em `1.01/`):
+
+- `anexo_i-sefin_adn-dps_nfse-snnfse-v1-02-20261210.xlsx` — 256.638 bytes, SHA-256
+  `8cfdca673129cba16ec570a6cc87a13251b367f14947f7e6c11e6f82ca068f6a`; origem
+  <https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/documentacao-atual/anexo_i-sefin_adn-dps_nfse-snnfse-v1-02-20261210.xlsx>.
+- `anexo-ii-sefin-adn-pedregevt-evt-snnfse-v1.02-20261208.xlsx` — 209.327 bytes, SHA-256
+  `134e0cc3a449c7b74b7148148d8a25345d81d7b419146faaf5269332a88ca37c`; origem
+  <https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/documentacao-atual/anexo-ii-sefin-adn-pedregevt-evt-snnfse-v1.02-20261208.xlsx>.
+
+Nomes de aba em v1.02: os do Anexo I mudaram (`RN_RECEPCAO_DPS` → `RN_RECEP_DPS`,
+`LEIAUTE DPS_NFS-e ` → `LEIAUTE DPS_NFS-e 1.02`, `RN DPS_NFS-e` → `RN DPS_NFS-e 1.02`); no
+Anexo II os nomes permanecem.
 
 `anexo_iii` (CNC), `anexo_iv` (ADN) e `anexo_v` (painel) não contêm as regras deste doc.
 Varredura das **5** planilhas, em todas as abas, por `SHA-256`, `c14n`, `canonical`, `digest`,
@@ -99,7 +115,7 @@ Consultadas em 2026-12-11 para tentar fechar a lacuna do DV:
   Consequência para o repositório em §7.3. Obs.: neste portal "RTC" significa **Reforma Tributária
   do Consumo** (anexos de IBS/CBS), não "Regras de Tecnologia da Comunicação".
 - **NT SE/CGNFS-e nº 009, Versão 1.02, 23 de outubro de 2026** (PDF oficial, 25 p., 733.215 bytes) —
-  baixada e arquivada em `~/Documents/Thorgus/NFSe/docs/NotasTecnicas/` (local, não versionada).
+  baixada e arquivada em `docs/official/notas-tecnicas/` (versionada).
   Contém a mudança normativa da chave (§7.3). **Não contém a palavra "módulo" nem
   "verificador" em nenhuma página**: o texto desta NT não define o cálculo do DV.
 - **Página de ferramenta de terceiros** (validador de chave de acesso que roda no navegador),
@@ -137,7 +153,7 @@ Consultadas em 2026-12-11 para tentar fechar a lacuna do DV:
 
 | Regra | Fonte primária | Fontes de apoio |
 |---|---|---|
-| **Algoritmo** do DV | **não documentado em texto** — única menção oficial: Manual decisão adm./judicial, p. 7 ("módulo 11"). **Validado empiricamente** em §7.1 contra chave real de DANFSe | Anexo I, `RN DPS_NFS-e`!D7 (E1263) e !D170 (E0042) exigem validar |
+| **Algoritmo** do DV | **não documentado em texto** — as duas menções oficiais (Manual decisão adm./judicial, p. 7, e Anexo I v1.02, `LEIAUTE DPS_NFS-e 1.02`!I5) dizem apenas "módulo 11". **Validado empiricamente** em §7.1 contra chave real de DANFSe | Anexo I, `RN DPS_NFS-e`!D7 (E1263) e !D170 (E0042) exigem validar |
 | Composição da chave (50 díg.) | **XSD 1.01, `tiposSimples`:31–43 (`TSIdNFSe`)**; Anexo I, `LEIAUTE DPS_NFS-e `!H5 e `RN DPS_NFS-e`!D7 | Manual decisão adm./judicial, p. 7 (mesma formação); `tiposSimples_v1.00.xsd`:48–58 |
 | Regras que **exigem** validar o DV | Anexo I, `RN DPS_NFS-e`!D7/H7 (**E1263**) e !D170/H170 (**E0042**) | Contrato:164–165 (pattern) |
 | Assinatura XMLDSig | XSD 1.01, `tiposComplexos`:9/:739 e `tiposEventos`:14/:72; `xmldsig-core-schema.xsd` | Swaggers (padrão XMLDSig); Anexo I, `RN_RECEPCAO_DPS`!A2:A9; Contrato:118–122 |
@@ -197,9 +213,9 @@ dos CNPJs do emitente e do tomador contra os mesmos documentos.
 - `resto = 10` → `DV = 1`? ou `DV = 0`? (fórmula crua produz 1)
 
 A NT 009 v1.02 (25 p.) **não contém** as palavras "módulo", "verificador" ou "peso"
-— não define o algoritmo. O candidato natural para a regra escrita é o
-`ANEXO_I-SEFIN_ADN-DPS_NFSe-SNNFSe-v1.02` (20261210), não baixado — escopo da feature 003.
-**Até lá, implementar com clamp condicionado e não chutar.**
+— não define o algoritmo. O `ANEXO_I-SEFIN_ADN-DPS_NFSe-SNNFSe-v1.02` (20261210) foi
+baixado e inspecionado na feature 003: **confirma o módulo 11, mas sem definir pesos,
+clamp nem o mapeamento alfanumérico** (ver §7.3 e `docs/baseline.md`).
 
 ### 3.3 Obrigatoriedade da validação
 
@@ -425,8 +441,8 @@ do baseline é escopo da **feature 003**.
 A NT 009 v1.02 **não contém** a regra do DV (zero ocorrências de "módulo" ou
 "verificador" em 25 páginas). O `ANEXO_I-...-v1.02` (20261210) é o candidato natural
 — as planilhas de regras de negócio, não as notas técnicas, são o lugar onde as
-regras de validação vivem. **Baixar e inspecionar esse Anexo I v1.02 é tarefa da
-feature 003.**
+regras de validação vivem. **Baixado e inspecionado na T02/T04 da feature 003** — o
+resultado (módulo 11 confirmado, sem pesos/clamp/mapeamento) está em §7.3 e em `docs/baseline.md`.
 
 ## 7. Questões em aberto e notas de verificação
 
@@ -456,17 +472,25 @@ ou que valide DV, falha contra a nossa própria doc de exemplo. Corrigir os exem
 contrato exige decisão do usuário (o contrato é a fonte de verdade do comportamento) —
 **fora do escopo desta feature**.
 
-### 7.3 Questões que dependem do baseline 1.02
+### 7.3 Baseline 1.02 — respondido em 2026-12-11 (T04 da feature 003)
 
-A atualização para 1.02 (feature 003) deve responder:
+A atualização para 1.02 foi concluída; a decisão e a revisão do contrato (como proposta,
+sem edição) estão em `docs/baseline.md`. Resumo das questões acima, verificadas contra o
+material 1.02:
 
-1. **DV — casos de borda:** o `ANEXO_I-...-v1.02` (20261210) define pesos e clamp?
-2. **DV — CNPJ alfanumérico:** há regra de conversão de letras para o módulo 11
-   (ex.: `ASCII − 48`)?
-3. **Assinatura:** o Anexo I v1.02 ou o XSD 1.02 especificam algoritmos?
-4. **Eventos:** a enumeração `TSCodigoEventoNFSe` mudou em 1.02?
-5. **Prefixos:** o XSD 1.02 mantém `NFS` ou muda para `ID`?
-6. **Campos CNPJ:** o XSD 1.02 reflete a mudança para tipo C (NT 009 item 2.1)?
+1. **DV — casos de borda:** o Anexo I v1.02 (`LEIAUTE DPS_NFS-e 1.02`!I5, replicado no
+   `xs:appinfo` de `TSIdNFSe`, `tiposSimples_v1.02.xsd`:37–40) **confirma o módulo 11** e que
+   alfanuméricos usam "representação numérica", mas **não define pesos, clamp nem o mapeamento**
+   → a lacuna diminui, não fecha.
+2. **DV — CNPJ alfanumérico:** citada a "representação numérica", **sem** o mapeamento
+   (ex.: `ASCII − 48`). Continua não escrita.
+3. **Assinatura:** nenhum algoritmo nomeado; `ds:Signature` inalterado e
+   `xmldsig-core-schema.xsd` difere de 1.01 só pela remoção do `<!DOCTYPE ...>` W3C.
+4. **Eventos:** `TSCodigoEventoNFSe` continua com 5 valores — é o tipo do campo `codEvento`
+   de `TE305102` (bloqueio por ofício), não o catálogo; o `choice` tem 16 eventos.
+5. **Prefixos:** `TSIdNFSe` mantém `NFS` e `TSIdDPS` mantém `DPS`; a divergência de redação
+   `ID`×`NFS` (§6.2) permanece como divergência do Anexo I, não do XSD.
+6. **Campos CNPJ:** `TSCNPJ` = `[0-9A-Z]{14}`, `TSCPF` = `[0-9]{11}`, `TSCAEPF` numérico.
 
 ### 7.4 Fontes esgotadas (não refazer)
 
@@ -479,5 +503,6 @@ Varredura exaustiva em 2026-12-11 — estes locais **não** serão revisitados:
 - NT 009 v1.02 (23/10/2026, 25 p.)
 - Zip `esquemas-xsd-v1.01-20260209.zip` (idêntico ao pacote versionado)
 
-**Única fonte não inspecionada:** pacote 1.02 completo (XSDs + Anexo I + Anexo II) —
-escopo da feature 003.
+**Fonte agora inspecionada (feature 003):** o pacote 1.02 completo (XSDs + Anexo I +
+Anexo II) foi baixado, versionado e verificado — ver `docs/baseline.md` e a seção
+"Diff estrutural v1.01 → v1.02" de `docs/official/README.md`.
