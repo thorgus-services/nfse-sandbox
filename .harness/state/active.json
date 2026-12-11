@@ -1,4 +1,4 @@
 {
-  "activeFeatureDir": null,
-  "phase": "idle"
+  "activeFeatureDir": "specs/004-core",
+  "phase": "implementation"
 }
