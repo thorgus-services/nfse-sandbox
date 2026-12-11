@@ -19,8 +19,13 @@
   Única frase: "O dígito verificador deve ser calculado segundo o algoritmo do módulo 11"
   (manual decisão adm./judicial, **p. 7**, campo `id`). Sem pesos nem tratamento de resto.
   Varredura confirmou 0 ocorrências de `verificador`/`peso`/`módulo 11`/`algoritmo` nas 5 planilhas
-  e 0 de `RSA`/`SHA-256`/`XMLDSIG`/`c14n`/`DigestMethod` nos 6 PDFs. T02 precisa de fonte nova
-  (portal gov.br) ou decidir gerar a chave **sem** validar DV — perguntar ao usuário.
+  e 0 de `RSA`/`SHA-256`/`XMLDSIG`/`c14n`/`DigestMethod` nos 6 PDFs.
+  **Varredura exaustiva já feita a pedido do usuário (2026-12-11, não refazer):**
+  `~/Documents/Thorgus/NFSe/docs/**` (inclui zip = só 20 XSDs), `~/Downloads` (72 PDFs),
+  e busca por nome em `~/Documents`, `~/Desktop`, `~/Public`. Nada. Detalhe em
+  `docs/notas-implementacao.md` §7.
+  T02 precisa de fonte externa (Portal NFS-e / MOC) — **confirmar com o usuário antes de buscar**;
+  hipótese documentada (módulo 11, pesos 2..9 como NF-e) só entra no doc marcada como não confirmada.
 - **HIPÓTESE RSA-SHA256 NÃO CONFIRMADA** pelos manuais; evidência atual é estrutural
   (posição de `ds:Signature` no XSD) + catálogo E0714/E0717/E0718 do contrato. T03 documenta isso.
 - **T04 já tem resposta parcial:** cancelamento por substituição = **105102** (não 101102) —
