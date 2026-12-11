@@ -110,7 +110,7 @@
       esquema idempotente; recriação suportada quando o arquivo é apagado; NSU monotônico entre
       reinícios; fakes escritos à mão como leitura.
 
-- [ ] **T08:** Teste de boundary de importação (pureza) + verificação final
+- [x] **T08:** Teste de boundary de importação (pureza) + verificação final
   - **Files:** `tests/unit/core/test_import_boundary.py`
   - **Acceptance:**
     - Teste que faz valer a tabela de pureza de `.harness/rules/architecture.md`:
