@@ -24,6 +24,6 @@
   - **Files:** `pyproject.toml`, `.python-version`, `uv.lock`, `PLANO.md`, `README.md`, `.harness/rules/toolchain.md`
   - **Acceptance:** `requires-python = ">=3.15,<3.16"`; `uv sync` resolve todas as deps em 3.15.2; `uv run task check` verde; referências a 3.12 atualizadas.
 
-- [ ] **T06:** Remover aliases QWEN.md/CLAUDE.md (AGENTS.md é suportado nativamente)
+- [x] **T06:** Remover aliases QWEN.md/CLAUDE.md (AGENTS.md é suportado nativamente)
   - **Files:** `QWEN.md`, `CLAUDE.md`, `.harness/cli.mjs`, `.harness/README.md`, `AGENTS.md`
   - **Acceptance:** aliases removidos do repo; `cli.mjs init` não os recria; docs sem menção a aliases; sensores verdes.

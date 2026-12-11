@@ -1,13 +1,13 @@
 # Current State: specs/001-setup — COMPLETE
 - **Active Feature:** specs/001-setup
 - **SDD Phase:** complete (awaiting `retro`)
-- **Progress:** 5/6 tasks completed
-- **Last Commit:** chore(toolchain): upgrade project to Python 3.15 [T05]
+- **Progress:** 6/6 tasks completed
+- **Last Commit:** chore(harness): drop QWEN/CLAUDE aliases, AGENTS.md is native [T06]
 - **Sensor Status:** pre-commit (lint+ty+unit) e pre-push (task check) verdes
 
 ## Immediate Next Step
-- T06: remover aliases QWEN.md/CLAUDE.md e impedir recriação pelo `cli.mjs init`.
-- Depois: fase 1 concluída; rodar `retro`; fase 2 (extração de regras) só quando o usuário pedir.
+- Fase 1 concluída (6/6, incl. emendas T05/T06); rodar `retro` para destilar lições e resetar o estado.
+- Fase 2 (extração de regras dos manuais → `docs/notas-implementacao.md`) só quando o usuário pedir, via `spec` + `plan`.
 
 ## Critical Context (Do Not Forget)
 - uv 0.13.14 (brew); Python 3.15.2 gerenciado pelo uv (upgrade de 3.12 pedido pelo usuário em 2026-12-11); signxml 5.4.0, ty 1.4.0, pytest 9.2.0, ruff 0.17.7, cryptography 51.0.1.

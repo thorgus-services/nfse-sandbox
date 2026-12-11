@@ -17,7 +17,7 @@ When the user enters one of the keywords below (alone or with context), execute 
 - `retro`: Read and follow `.harness/prompts/05-retro.md` (distill lessons into `.harness/lessons.md` and reset active state).
 
 ## Dev environment tips
-- Initialize git hooks, state files, and agent file aliases across Windows, Linux, and macOS (Intel/ARM) with `node .harness/cli.mjs init`.
+- Initialize git hooks and state files across Windows, Linux, and macOS (Intel/ARM) with `node .harness/cli.mjs init` (coding agents read `AGENTS.md` natively; no alias files needed).
 - Always read `.harness/lessons.md` before planning or modifying code to avoid repeating past mistakes.
 - Keep context clean: complete only one task (`- [ ]`) from `tasks.md` per `next` cycle so the session can be safely cleared (`/clear`) or restarted.
 
