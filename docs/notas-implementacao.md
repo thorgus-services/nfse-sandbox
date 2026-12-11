@@ -120,7 +120,12 @@ Achados do mapeamento (T01) — ainda não consolidados nas seções acima:
   algoritmo do módulo 11" (Manual decisão adm./judicial, p. 7). **Não há pesos, nem tratamento
   do resto, nem caso de resto 10/1** em lugar algum. Provável origem da regra completa: módulo 11
   com pesos 2..9 como na NF-e — **hipótese a confirmar, não implementar sem fonte**.
-  Lacuna registrada: pode exigir consulta à documentação pública do Portal NFS-e.
+  **Varredura exaustiva de 2026-12-11 (não refazer):** `~/Documents/Thorgus/NFSe/docs/`
+  (6 PDFs, 8 XLSX, XSDs 1.00/1.01 e o zip `nfse-esquemas_xsd-v1-01-20260209.zip`, que contém
+  apenas os 20 XSDs), `~/Downloads` (72 PDFs) e busca por nome em `~/Documents`, `~/Desktop`,
+  `~/Public`. Único achado de "chave de acesso" fora do padrão: uma DANFE (47 dígitos) e duas
+  faturas `chnfcom` (NFS-e municipal RS). Nenhum descreve o cálculo do DV da chave de 50 dígitos.
+  Lacuna confirmada: T02 exige fonte externa (Portal NFS-e / Manual de Orientação do Contribuinte).
 - **Composição:** 7 (Cód.Mun) + 1 (Amb.Ger) + 1 (Tp.Inscr) + 14 (Inscr) + 13 (nNFSe) + 4 (AnoMes)
   + 9 (Cód.Num) + 1 (DV) = 50, com prefixo `NFS` totalizando 53 posições (Manual, p. 7) — bate com
   `Contrato:164–165` (`^[0-9]{50}$`; "Chave de acesso da NFS-e (50 dígitos = Id da NFS-e sem o
