@@ -19,3 +19,11 @@
 - [x] **T04:** Material oficial em spec/official/
   - **Files:** `spec/official/swagger/`, `spec/official/xsd/1.00/`, `spec/official/xsd/1.01/`, `spec/official/README.md`, `.gitattributes`
   - **Acceptance:** 5 swaggers movidos (`git mv`); XSDs byte-idênticos na origem E nos blobs git (`spec/official/** -text` no .gitattributes neutraliza autocrlf=input); README com procedência, patch TSSerieDPS documentado e exclusão da MIT; sensores verdes.
+
+- [x] **T05:** Upgrade para Python 3.15 (emenda, 2026-12-11)
+  - **Files:** `pyproject.toml`, `.python-version`, `uv.lock`, `PLANO.md`, `README.md`, `.harness/rules/toolchain.md`
+  - **Acceptance:** `requires-python = ">=3.15,<3.16"`; `uv sync` resolve todas as deps em 3.15.2; `uv run task check` verde; referências a 3.12 atualizadas.
+
+- [ ] **T06:** Remover aliases QWEN.md/CLAUDE.md (AGENTS.md é suportado nativamente)
+  - **Files:** `QWEN.md`, `CLAUDE.md`, `.harness/cli.mjs`, `.harness/README.md`, `AGENTS.md`
+  - **Acceptance:** aliases removidos do repo; `cli.mjs init` não os recria; docs sem menção a aliases; sensores verdes.
