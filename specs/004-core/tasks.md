@@ -40,7 +40,7 @@
       método de cada port; CQS respeitado (query sem efeito colateral; command sem retornar
       dado de domínio). Nenhum mock do core.
 
-- [ ] **T03:** Codec de payload `gzip + base64` — `core/codec.py`
+- [x] **T03:** Codec de payload `gzip + base64` — `core/codec.py`
   - **Files:** `src/nfse_sandbox/core/codec.py`, `tests/unit/core/test_codec.py`
   - **Acceptance:**
     - `decodificar(payload: str) -> str` stdlib puro (sem I/O, sem terceiros): base64 → gzip →
