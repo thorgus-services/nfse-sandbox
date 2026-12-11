@@ -8,7 +8,7 @@
   - **Files:** `.gitignore`, `.githooks/`, `QWEN.md`, `CLAUDE.md`, `.harness/state/`
   - **Acceptance:** `git config core.hooksPath` = `.githooks`; commit inicial contém docs, harness e specs; `.venv/`, `certs/`, `var/` ignorados.
 
-- [ ] **T02:** Toolchain uv + configs + esqueleto mínimo
+- [x] **T02:** Toolchain uv + configs + esqueleto mínimo
   - **Files:** `pyproject.toml`, `.python-version`, `uv.lock`, `src/nfse_sandbox/__init__.py`, `tests/unit/test_package.py`
   - **Acceptance:** uv instalado; `uv sync` ok; `uv run task check` verde (ruff + ty + pytest smoke); nenhum módulo de negócio.
 

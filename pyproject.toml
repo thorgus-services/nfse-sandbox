@@ -1,0 +1,73 @@
+[project]
+name = "nfse-sandbox"
+version = "0.1.0"
+description = "Simulador NÃO oficial da API da NFS-e Nacional — homologação, sem valor fiscal"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+license = { text = "MIT" }
+authors = [{ name = "Fernando Júnior", email = "contato@fernandojr.dev" }]
+dependencies = [
+    "cryptography>=51.0.1",
+    "fastapi>=0.167.0",
+    "lxml>=6.2.1",
+    "pydantic>=2.14.4",
+    "signxml>=5.4.0",
+    "uvicorn>=0.56.0",
+]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+    "openpyxl>=3.1.5",
+    "pypdf>=7.3.1",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.7",
+    "taskipy>=1.14.1",
+    "ty>=1.4.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/nfse_sandbox"]
+
+[tool.ruff]
+line-length = 88
+src = ["src"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "C4", "T20", "C90", "PLR0913", "PLR0915"]
+ignore = ["E501"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.pylint]
+max-args = 3
+max-statements = 15
+
+[tool.ruff.lint.per-file-ignores]
+"__init__.py" = ["F401"]
+"tests/**" = ["PLR0913", "PLR0915"]
+
+[tool.ruff.format]
+quote-style = "double"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--strict-markers"
+markers = [
+    "unit: Unit tests (no external dependencies)",
+    "integration: Integration tests (with real/fake adapters)",
+    "slow: Tests that take more than 1 second",
+]
+
+[tool.taskipy.tasks]
+lint = "ruff check src tests scripts"
+format = "ruff format src tests scripts"
+typecheck = "ty check src tests scripts"
+test = "pytest -m 'not slow'"
+check = "task lint && task typecheck && task test"
