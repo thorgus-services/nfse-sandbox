@@ -32,7 +32,7 @@ def test_emitir_com_tpAmb_producao_rejeita_E0006():
     assert exc.value.codigo == "E0006"
 ```
 
-## Project verification anchors (from PLANO.md)
+## Project verification anchors (from the OpenAPI contract)
 
 - Every contract error code (`E####`) implemented has a test proving it fires.
 - `tpAmb=1` rejected with `E0006`; all responses carry `tipoAmbiente=2`.

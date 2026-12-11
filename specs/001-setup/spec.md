@@ -1,7 +1,8 @@
-# Feature: Project Setup (PLANO fase 1)
+# Feature: Project Setup (fase 1 — plano local)
 
 ## 1. Objective
-Inicializar o projeto conforme `.harness/rules/toolchain.md` e a fase 1 do `PLANO.md`:
+Inicializar o projeto conforme `.harness/rules/toolchain.md` e a fase 1 do plano de implementação
+(`PLANO.md` — documento **local, não versionado**; será convertido em specs ao final da implementação):
 toolchain uv + ruff + ty + pytest + taskipy, git + hooks do harness, sensores determinísticos
 e material oficial em `spec/official/`. Nenhum código de negócio é implementado nesta fase.
 

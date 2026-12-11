@@ -16,5 +16,8 @@ htmlcov/
 certs/
 var/
 
+# Plano local de implementação (será convertido em specs ao final; não versionado)
+PLANO.md
+
 # OS
 .DS_Store

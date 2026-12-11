@@ -23,7 +23,7 @@ When the user enters one of the keywords below (alone or with context), execute 
 
 ## Code style guidelines
 Inviolable rules (details and examples live in `.harness/rules/` — load only the file matching your task):
-- Layout follows `PLANO.md`: `api/` is the boundary, `core/` holds business logic; dependencies flow `api → core`, never the reverse, no circular imports.
+- Layout: `api/` is the boundary, `core/` holds business logic; dependencies flow `api → core`, never the reverse, no circular imports (canonical tree in `.harness/rules/architecture.md`).
 - Pure core modules (`rules`, `ids`, `codec`, `nfse`, `eventos`) use stdlib only: no I/O, frameworks, input mutation, clocks/random, or global state.
 - `sqlite3` only in `core/store.py`; `lxml`/`signxml`/`cryptography` only in `core/xsd.py`, `core/signature.py`, `certs/`.
 - Pydantic only at the API boundary (`api/models.py`); convert to frozen dataclasses immediately; never pass pydantic into core.

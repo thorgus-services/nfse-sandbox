@@ -1,4 +1,4 @@
-# Task Plan: Project Setup (PLANO fase 1)
+# Task Plan: Project Setup (fase 1 — plano local)
 
 - **Spec:** `./spec.md`
 - **Design:** N/A
@@ -27,3 +27,7 @@
 - [x] **T06:** Remover aliases QWEN.md/CLAUDE.md (AGENTS.md é suportado nativamente)
   - **Files:** `QWEN.md`, `CLAUDE.md`, `.harness/cli.mjs`, `.harness/README.md`, `AGENTS.md`
   - **Acceptance:** aliases removidos do repo; `cli.mjs init` não os recria; docs sem menção a aliases; sensores verdes.
+
+- [x] **T07:** Coerência para repo público: PLANO.md local-only
+  - **Files:** `.gitignore`, `AGENTS.md`, `README.md`, `.harness/rules/{README,architecture,testing}.md`, `spec/official/README.md`, `specs/001-setup/`, histórico git
+  - **Acceptance:** PLANO.md fora do histórico git e ignorado (permanece local); nenhum doc versionado depende de PLANO.md; sensores verdes; repo público coerente.

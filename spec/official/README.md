@@ -27,7 +27,7 @@
   tornando o pattern impossível de casar (toda série seria rejeitada).
 - **Correção em runtime:** no carregamento (`core/xsd.py`, fase 3), substituir em memória
   por `0{0,4}\d{1,5}`. Os arquivos em disco permanecem intactos.
-- Registrado também no [NOTICE](../../NOTICE) e no `PLANO.md` (decisão técnica 1).
+- Registrado também no [NOTICE](../../NOTICE).
 
 ## Regras de uso
 

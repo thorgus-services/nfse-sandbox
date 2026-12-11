@@ -18,4 +18,4 @@ Detailed, topic-scoped guides loaded progressively: `AGENTS.md` carries the shor
 2. Keep it self-contained: Purpose → Guidelines (with short GOOD/BAD examples) → Anti-Patterns.
 3. Add a pointer row to the table in `AGENTS.md` ("Read when" column) — an unreferenced file here is invisible to agents.
 4. If a rule is machine-checkable (imports, size, complexity, typing, boundaries), encode it in linter config or a harness sensor instead of prose (see `toolchain.md`).
-5. Never contradict `PLANO.md` or another guide; if a decision changes, update every affected file in the same commit.
+5. Never contradict the approved specs (`specs/`) or another guide; if a decision changes, update every affected file in the same commit.
