@@ -1,12 +1,12 @@
 # Current State: Implementation — in progress
 - **Active Feature:** `specs/004-core`
 - **SDD Phase:** Implementation (`tasks.md` created)
-- **Progress:** 1/8 tasks completed
-- **Last Commit:** T01 — value objects de identificação (`core/ids.py`)
+- **Progress:** 2/8 tasks completed
+- **Last Commit:** T02 — ports CQS + registros frozen (`core/ports.py`)
 - **Sensor Status:** `uv run task lint/typecheck/test` e pre-commit passando
 
 ## Immediate Next Step
-- `next` — execute `T02 - Ports CQS + registros frozen — core/ports.py`
+- `next` — execute `T03 - Codec de payload gzip + base64 — core/codec.py`
 
 ## Critical Context (Do Not Forget)
 - T01 entregou `core/ids.py` (stdlib puro): `Leiaute` (`V1_01`/`V1_02`), `Chave`
@@ -16,6 +16,18 @@
   `LacunaDvNaoDocumentada` (resto 0/1/10) e `LacunaMapeamentoAlfanumerico` (letras 1.02).
   Chave 1.02 alfanumérica é aceita por formato com `dv_verificado == False`.
   `E0004`/`E1263`/`E0042` são atributos `codigo` das exceções (`parse_substituida` cobre E0042).
+- T02 entregou `core/ports.py` (stdlib puro): 8 `typing.Protocol` por agregado —
+  `NfseCommandPort.persistir` / `NfseQueryPort.por_chave|existe`,
+  `DpsCommandPort.persistir|vincular_chave` / `DpsQueryPort.por_id`,
+  `EventoCommandPort.persistir` / `EventoQueryPort.por_nfse|por_nsu`,
+  `NsuCommandPort.proximo_nsu` / `NsuQueryPort.nsu_atual`. Registros frozen
+  `RegistroNfse(chave, id_dps, versao, xml, dh_emissao)`, `RegistroDps(id_dps, versao, xml,
+  chave=None)`, `RegistroEvento(nsu, chave_ref, codigo_evento, xml)` e `RegistroNsu(inscricao,
+  valor)`, com `RegistroInvalido` para campo vazio/negativo. `versao` fica `str` (não
+  `Leiaute`) para não perder `1.00`; `dh_emissao` é `datetime`.
+- T02 tests (unit) usam fakes à mão (`InMemoryNfse/Dps/Evento/NsuRepository`) e provam
+  conformidade estrutural atribuindo o fake a variáveis tipadas pelos Protocols; CQS coberto
+  (query sem escrita, comando sem retorno de domínio — `proximo_nsu` devolve só o ID alocado).
 - Primeira feature de código: core deve respeitar `.harness/rules/architecture.md` purity table
   (sqlite3 only in store.py; lxml only in xsd.py; signxml only in signature.py; cryptography only
   in certs/), immutable frozen dataclasses (`.harness/rules/domain-model.md`), CQS, and
