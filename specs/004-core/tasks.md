@@ -97,7 +97,7 @@
       assinar→verificar, `E0714` (integridade quebrada), `E0717` (com/sem flag), `E0718`
       (certificado de CNPJ divergente).
 
-- [ ] **T07:** Persistência SQLite com CQS — `core/store.py`
+- [x] **T07:** Persistência SQLite com CQS — `core/store.py`
   - **Files:** `src/nfse_sandbox/core/store.py`, `tests/integration/core/test_store.py`
   - **Acceptance:**
     - Único módulo com `sqlite3`. `conectar(path)`/`criar_esquema(conn)` idempotente; tabelas
