@@ -1,12 +1,12 @@
 # Current State: Implementation — in progress
 - **Active Feature:** `specs/004-core`
 - **SDD Phase:** Implementation (`tasks.md` created)
-- **Progress:** 2/8 tasks completed
-- **Last Commit:** T02 — ports CQS + registros frozen (`core/ports.py`)
+- **Progress:** 3/8 tasks completed
+- **Last Commit:** T03 — codec gzip+base64 (`core/codec.py`)
 - **Sensor Status:** `uv run task lint/typecheck/test` e pre-commit passando
 
 ## Immediate Next Step
-- `next` — execute `T03 - Codec de payload gzip + base64 — core/codec.py`
+- `next` — execute `T04 - Validação XSD dual por @versao + patch TSSerieDPS — core/xsd.py`
 
 ## Critical Context (Do Not Forget)
 - T01 entregou `core/ids.py` (stdlib puro): `Leiaute` (`V1_01`/`V1_02`), `Chave`
@@ -25,9 +25,14 @@
   chave=None)`, `RegistroEvento(nsu, chave_ref, codigo_evento, xml)` e `RegistroNsu(inscricao,
   valor)`, com `RegistroInvalido` para campo vazio/negativo. `versao` fica `str` (não
   `Leiaute`) para não perder `1.00`; `dh_emissao` é `datetime`.
-- T02 tests (unit) usam fakes à mão (`InMemoryNfse/Dps/Evento/NsuRepository`) e provam
-  conformidade estrutural atribuindo o fake a variáveis tipadas pelos Protocols; CQS coberto
-  (query sem escrita, comando sem retorno de domínio — `proximo_nsu` devolve só o ID alocado).
+- T03 entregou `core/codec.py` (stdlib puro): `decodificar(payload) -> str` faz
+  base64 (com `validate=True` após remover whitespace) → gzip → UTF-8 → well-formedness +
+  varredura de prefixos via `xml.etree.iterparse(events=("start-ns",))`. Exceções com
+  `codigo`: `PayloadInvalido` E1225 (etapas base64/gzip; payload vazio rejeitado no gzip),
+  `XmlMalformado` E1226, `PrefixoNamespaceInvalido` E1228 (guarda `prefixos`),
+  `XmlForaDeUtf8` E1229. Whitelist explícita em `_PREFIXOS_SANCIONADOS = {"", "ds"}`:
+  namespace padrão e o `ds:` do XMLDSig não disparam E1228. Precedência: UTF-8 → XML
+  malformado → prefixo.
 - Primeira feature de código: core deve respeitar `.harness/rules/architecture.md` purity table
   (sqlite3 only in store.py; lxml only in xsd.py; signxml only in signature.py; cryptography only
   in certs/), immutable frozen dataclasses (`.harness/rules/domain-model.md`), CQS, and
