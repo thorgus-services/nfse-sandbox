@@ -27,7 +27,7 @@
     - Teste de imutabilidade (mutação falha) e de unidade do DV numérico; leiaute explícito
       testado (1.02 numérico rejeitado como 1.01 e vice-versa em DV/formato).
 
-- [ ] **T02:** Ports CQS + registros frozen — `core/ports.py`
+- [x] **T02:** Ports CQS + registros frozen — `core/ports.py`
   - **Files:** `src/nfse_sandbox/core/ports.py`, `tests/unit/core/test_ports.py`
   - **Acceptance:**
     - Ports `typing.Protocol` de propriedade do core, separados por CQS por agregado:
