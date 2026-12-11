@@ -13,6 +13,7 @@
 
 ## Testing & Sensors
 - Register sensors only when their targets exist: pytest on an empty dir exits 5 and blocks hooks. Integration/XSD-example sensors enter in phases 3–6; until then pre-push = `uv run task check`.
+- Simulator-contract examples are not test vectors: the 50-digit `chave` in the OpenAPI is well-formed but carries a placeholder (invalid) DV. Derive test vectors from a real exported document (DANFSe) or from the official rule — never from inline contract examples.
 
 ## Official Source Material
 - XSD packages can reindent files between versions (v1.02 switched `tiposComplexos` spaces→tabs): diff by normalized indentation or per-type content, never raw `diff -u`, which prints the whole file.
