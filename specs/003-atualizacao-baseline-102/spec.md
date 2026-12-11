@@ -52,19 +52,19 @@ v1.01 → v1.02 e fixar **qual versão é o baseline do simulador**, destravando
   volta para `specs/002-extracao-regras`.
 
 ## 4. Global Acceptance Criteria
-- [ ] `docs/official/xsd/1.02/` contém o pacote oficial completo, com verificação de integridade
+- [x] `docs/official/xsd/1.02/` contém o pacote oficial completo, com verificação de integridade
       **em nível de blob** contra o zip baixado, e `docs/official/README.md` registra versão/data
       (v1.02, 20261208) e a origem.
-- [ ] Os anexos v1.02 estão baixados e o **diff v1.01 → v1.02** está documentado item por item
+- [x] Os anexos v1.02 estão baixados e o **diff v1.01 → v1.02** está documentado item por item
       (patterns de Id, tipos de CNPJ/CPF, enumeração de eventos, posição de `ds:Signature`), cada
       achado com arquivo + linha/tipo verificado, sem inferência.
-- [ ] O estado do patch `TSSerieDPS` está reavaliado em 1.02 e `docs/official/README.md` +
+- [x] O estado do patch `TSSerieDPS` está reavaliado em 1.02 e `docs/official/README.md` +
       `NOTICE` refletem a realidade (mantido, corrigido ou movido de arquivo).
-- [ ] `docs/baseline.md` registra a decisão de versão-alvo do simulador com justificativa, a
+- [x] `docs/baseline.md` registra a decisão de versão-alvo do simulador com justificativa, a
       consequência para a formação da chave (um ou dois formatos) e as mudanças propostas no
       contrato — como proposta, sem editar o contrato.
-- [ ] A 002 retoma com as lacunas respondidas ou com a ausência de regra declarada
+- [x] A 002 retoma com as lacunas respondidas ou com a ausência de regra declarada
       explicitamente (ex.: se o DV continuar sem fórmula escrita, isso fica dito, não chutado).
-- [ ] Nenhum byte de `docs/official/xsd/1.00/` ou `1.01/` é alterado; nenhum código de negócio é
+- [x] Nenhum byte de `docs/official/xsd/1.00/` ou `1.01/` é alterado; nenhum código de negócio é
       adicionado; nenhum dado real de documento fiscal entra no repositório.
-- [ ] All `pre-commit` and `pre-push` sensors pass with zero errors.
+- [x] All `pre-commit` and `pre-push` sensors pass with zero errors.
