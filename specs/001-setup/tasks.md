@@ -16,6 +16,6 @@
   - **Files:** `.harness/config.json`
   - **Acceptance:** pre-commit = lint + typecheck + unit; pre-push = `task check`; `node .harness/cli.mjs check --stage=pre-commit` e `--stage=pre-push` passam.
 
-- [ ] **T04:** Material oficial em spec/official/
-  - **Files:** `spec/official/swagger/`, `spec/official/xsd/1.00/`, `spec/official/xsd/1.01/`, `spec/official/README.md`
-  - **Acceptance:** 5 swaggers movidos (`git mv`); XSDs byte-idênticos (`diff -r` limpo); README com procedência, patch TSSerieDPS documentado e exclusão da MIT; sensores verdes.
+- [x] **T04:** Material oficial em spec/official/
+  - **Files:** `spec/official/swagger/`, `spec/official/xsd/1.00/`, `spec/official/xsd/1.01/`, `spec/official/README.md`, `.gitattributes`
+  - **Acceptance:** 5 swaggers movidos (`git mv`); XSDs byte-idênticos na origem E nos blobs git (`spec/official/** -text` no .gitattributes neutraliza autocrlf=input); README com procedência, patch TSSerieDPS documentado e exclusão da MIT; sensores verdes.

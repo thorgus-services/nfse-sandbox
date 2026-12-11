@@ -22,8 +22,8 @@ e material oficial em `spec/official/`. Nenhum código de negócio é implementa
   XSDs/swaggers são material oficial (bytes intactos, excluídos da MIT — ver NOTICE).
 
 ## 4. Global Acceptance Criteria
-- [ ] `uv sync` instala o projeto (Python 3.12) e `uv run task check` passa (lint + ty + pytest).
-- [ ] Hooks do harness ativos (`core.hooksPath=.githooks`) e sensores pre-commit/pre-push verdes.
-- [ ] XSDs em `spec/official/xsd/` byte-idênticos à origem; 5 swaggers movidos com `git mv`.
-- [ ] Nenhum módulo de negócio criado (apenas `__init__.py` + teste smoke).
-- [ ] All `pre-commit` and `pre-push` sensors pass with zero errors.
+- [x] `uv sync` instala o projeto (Python 3.12) e `uv run task check` passa (lint + ty + pytest).
+- [x] Hooks do harness ativos (`core.hooksPath=.githooks`) e sensores pre-commit/pre-push verdes.
+- [x] XSDs em `spec/official/xsd/` byte-idênticos à origem; 5 swaggers movidos com `git mv`.
+- [x] Nenhum módulo de negócio criado (apenas `__init__.py` + teste smoke).
+- [x] All `pre-commit` and `pre-push` sensors pass with zero errors.
