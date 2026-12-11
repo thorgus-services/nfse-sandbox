@@ -1,12 +1,35 @@
-# Current State: No Active Feature
-- **Active Feature:** None
-- **SDD Phase:** Idle (awaiting `spec <idea>`)
-- **Progress:** 0/0 tasks completed
-- **Last Commit:** -
-- **Sensor Status:** Clean
+# Current State: Implementation — in progress
+- **Active Feature:** `specs/004-core`
+- **SDD Phase:** Implementation (`tasks.md` created)
+- **Progress:** 1/8 tasks completed
+- **Last Commit:** T01 — value objects de identificação (`core/ids.py`)
+- **Sensor Status:** `uv run task lint/typecheck/test` e pre-commit passando
 
 ## Immediate Next Step
-- Run `spec <feature description>` to initialize a new feature cycle.
+- `next` — execute `T02 - Ports CQS + registros frozen — core/ports.py`
 
 ## Critical Context (Do Not Forget)
-- None recorded.
+- T01 entregou `core/ids.py` (stdlib puro): `Leiaute` (`V1_01`/`V1_02`), `Chave`
+  (NFS+50) e `IdDps` (DPS+42) frozen, com `parse`/`build` e leiaute sempre explícito.
+  `calcular_dv(corpo)` usa pesos 2..9 da direita para a esquerda; vetor sintético
+  (resto=2 → DV=9) fixado nos testes. Lacunas oficiais levantam exceções próprias:
+  `LacunaDvNaoDocumentada` (resto 0/1/10) e `LacunaMapeamentoAlfanumerico` (letras 1.02).
+  Chave 1.02 alfanumérica é aceita por formato com `dv_verificado == False`.
+  `E0004`/`E1263`/`E0042` são atributos `codigo` das exceções (`parse_substituida` cobre E0042).
+- Primeira feature de código: core deve respeitar `.harness/rules/architecture.md` purity table
+  (sqlite3 only in store.py; lxml only in xsd.py; signxml only in signature.py; cryptography only
+  in certs/), immutable frozen dataclasses (`.harness/rules/domain-model.md`), CQS, and
+  `typing.Protocol` ports owned by core.
+- Baseline is dual (1.01 and 1.02): `core/ids.py` parses/builds two chave layouts with layout as
+  explicit input (never inferred from shape); `core/xsd.py` selects package by `@versao` and patches
+  `TSSerieDPS` for 1.01 only.
+- Undocumented official gaps must stay declared (DV clamp 0/1/10, alphanumeric→numeric mapping,
+  XMLDSig algorithm) — never invented. Sources: `docs/notas-implementacao.md`, `docs/baseline.md`.
+- Design decisions settled in `design.md`: dual XSD validators by `@versao`; `TSSerieDPS` patch
+  only in 1.01; CQS ports + frozen records in `ports.py` as bridge to next-feature entities;
+  module-local domain exceptions carrying `E####` (no `errors.py` yet); configurable XMLDSig
+  algorithms; purity executed via an import-boundary test.
+- Test vectors: derive anonymized synthetic chave for DV (resto=2→dv=9), NEVER the real DANFSe
+  vector or the contract placeholder. No real fiscal data in the repo.
+- Branch: `feat/004-core` (created from up-to-date `main`). Do not touch the unmerged
+  `chore/harness-branch-pr-guidance` work.
