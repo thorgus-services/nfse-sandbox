@@ -6,7 +6,7 @@
 - **Sensor Status:** pre-commit (lint+ty+unit) e pre-push (task check) verdes
 
 ## Immediate Next Step
-- Publicar: remote `thorgus-services/nfse-sandbox`, main = baseline T01, branch `chore/001-setup` = T02–T07, PR via gh.
+- PR #1 aberto (chore/001-setup → main, thorgus-services/nfse-sandbox); aguardando review/merge.
 - Depois do merge: rodar `retro`; fase 2 (extração de regras) só quando o usuário pedir.
 
 ## Critical Context (Do Not Forget)
