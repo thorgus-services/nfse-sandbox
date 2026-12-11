@@ -66,11 +66,13 @@
   código como dado, o que o shell futuro precisa. Nenhuma tradução HTTP/JSON nesta feature;
   nenhuma exceção é capturada dentro do core (só propaga).
 
-### 1.5 `codec.py` e `ids.py` 100% stdlib; `xsd`/`signature`/`store`/`certs` como adaptadores
+### 1.5 `codec.py`, `ids.py` e `ports.py` 100% stdlib; `xsd`/`signature`/`store`/`certs` como adaptadores
 
-- `core/codec.py` e `core/ids.py` não fazem I/O e não importam nada além de stdlib;
-  `core/xsd.py` é o único módulo com `lxml`; `core/signature.py`, o único com `signxml`;
-  `core/store.py`, o único com `sqlite3`; `certs/`, o único lugar com `cryptography`.
+- `core/codec.py`, `core/ids.py` e `core/ports.py` não fazem I/O e não importam nada além de
+  stdlib (`ports.py` não está na linha "puro" da tabela de `.harness/rules/architecture.md`,
+  mas é tratado como tal — só `dataclasses`/`typing`/`datetime`); `core/xsd.py` é o único
+  módulo com `lxml`; `core/signature.py`, o único com `signxml`; `core/store.py`, o único com
+  `sqlite3`; `certs/`, o único lugar com `cryptography`.
 - A pureza é **executada por um teste de boundary de importação** (ver §4), não por convenção.
 
 ### 1.6 Algoritmos de assinatura/digest configuráveis, nunca constantes fixas
@@ -103,10 +105,13 @@ flowchart TD
     end
     docs["docs/official/xsd/1.01 + 1.02<br/>(bytes intactos)"]
 
-    codec --> ids
-    xsd --> docs
-    signature --> insp
+    ports --> ids
+    store --> ids
     store --> ports
+    gen --> insp
+    signature --> gen
+    signature --> insp
+    xsd --> docs
     xsd -. "valida após" .-> codec
     signature -. "valida após" .-> xsd
 
@@ -188,8 +193,8 @@ flowchart LR
   (inscrição) e 46–49 (código aleatório) → `NFS[0-9]{9}[0-9A-Z]{14}[0-9]{22}[0-9A-Z]{4}[0-9]`.
   A forma não escolhe o leiaute.
 - **DV (módulo 11, caso 1.01 numérico — verificado em DANFSe real):** pesos `2..9` cíclicos da
-  direita para a esquerda sobre os 49 primeiros dígitos; `dv = 11 - (soma % 11)`. Caso real
-  `resto=2 → dv=9`.
+  direita para a esquerda sobre os 49 primeiros dígitos; `dv = 11 - (soma % 11)`. Vetor
+  sintético anonimizado `resto=2 → dv=9` (derivado do DANFSe real; nunca o vetor real).
 - **Lacunas declaradas (não implementadas como fato):**
   - `resto ∈ {0, 1, 10}` → a fórmula crua produz 11/10 (dois dígitos); o clamp oficial **não
     está documentado**. O módulo deixa explícito no código e em teste marcado como não
@@ -206,7 +211,9 @@ flowchart LR
   `Reference #Id`); `verificar(xml, ConfigXmlDsig, aceita_dps_sem_assinatura) -> None`.
   O `accept bool` configura o fluxo Emissor Web (DPS opcional).
 - **ConfigXmlDsig (frozen):** URIs de digest, signature, canonicalização e transforms, plus o
-  `id` de referência. Obtido por injeção — sem constantes fixas.
+  nome do atributo `Id` de referência (`atributo_id`) e o caminho até o nó do emitente no
+  documento (`caminho_emitente`) — usados por `E0718`. Tudo obtido por injeção, sem constantes
+  fixas.
 - **Erros:** `AssinaturaInvalida` → `E0714` (integridade/reference/digest); `AssinaturaAusente`
   → `E0717` (quando não configurada a aceitação); `AssinanteDivergente` → `E0718` (CNPJ do
   certificado, extraído via `certs/inspect.py`, divergindo do emitente no documento).
@@ -234,9 +241,9 @@ flowchart LR
 ### 3.6 `certs/generate.py` e `certs/inspect.py` — só `cryptography`
 
 - **Geração:** CA de teste autoassinada → e-CNPJ/e-CPF de cliente (SAN `otherName` OID
-  `2.16.76.1.3.3`, valor `IA5String` = 14 dígitos CNPJ) → certificado de servidor.
-  Saída em PEM (bytes/estr), com metadados mínimos (CN, validade) injetados; sem escrita
-  implícita em disco (injeção de caminho quando necessário).
+  `2.16.76.1.3.3`, valor = CNPJ 14 dígitos ou CPF 11, `IA5String` ou `UTF8String`) →
+  certificado de servidor. Saída em PEM (bytes/str), com metadados (CN, validade, serial)
+  injetados; sem escrita implícita em disco.
 - **Inspeção:** `inspecionar_titular(cert: bytes) -> TitularCertificado` (frozen
   `tipo ∈ {"CNPJ","CPF"}`, `documento: str`). Aceita `IA5String` **e** `UTF8String`.
   Ausência do OID → `CertificadoSemCnpjCpf` (`E1209`).
@@ -259,9 +266,9 @@ Seguindo `.harness/rules/testing.md` (TDD, pirâmide unit ≥70% / integração 
 | Alvo | Casos |
 |---|---|
 | `codec.py` | base64 inválido→E1225; gzip inválido→E1225; UTF-8 inválido→E1229; XML malformado→E1226; prefixo de namespace→E1228; `ds:` **não** mascarado como E1228; roundtrip feliz |
-| `ids.py` | parse/build nos dois leiautes; leiaute explícito (1.02 numérico rejeitado como 1.01 e vice-versa em DV/formato); DV do vetor real anonimizado; `resto 0/1/10` marcado não verificado; padrão alfanumérico 1.02; E0004/E1263/E0042 |
+| `ids.py` | parse/build nos dois leiautes; leiaute explícito (1.02 numérico rejeitado como 1.01 e vice-versa em DV/formato); DV do vetor sintético anonimizado (`resto=2 → dv=9`); `resto 0/1/10` marcado não verificado; padrão alfanumérico 1.02; E0004/E1263/E0042 |
 | `ports.py` | fakes à mão implementam cada Protocol; contract tests para cada método; CQS respeitado (query sem efeito, command sem retorno de domínio) |
-| boundary de importação | `core/{rules,ids,codec,nfse,eventos}` sem imports de I/O/terceiros; `sqlite3` só em `store.py`; `lxml` só em `xsd.py`; `signxml` só em `signature.py`; `cryptography` só em `certs/` |
+| boundary de importação | `core/{ids,codec,ports}` (e `core/__init__`) sem imports de I/O/terceiros; `sqlite3` só em `store.py`; `lxml` só em `xsd.py`; `signxml` só em `signature.py`; `cryptography` só em `certs/` |
 | exceções | cada exceção carrega o `codigo` esperado |
 
 ### 4.2 Integration (≤25%, adaptadores reais, nunca mock do domínio)
