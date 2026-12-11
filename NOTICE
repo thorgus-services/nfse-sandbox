@@ -1,0 +1,34 @@
+nfse-sandbox — Simulador NÃO oficial da API da NFS-e Nacional
+Copyright (c) 2026 Fernando Júnior
+
+Este produto inclui material de referência originário do Sistema Nacional
+NFS-e (gov.br/nfse.gov.br), obtido nos ambientes de produção restrita e na
+documentação pública oficial:
+
+- Documentação técnica oficial (manuais, XSDs, swaggers e anexos):
+  https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica
+
+- Swaggers oficiais (5 arquivos JSON): Sefin Nacional, ADN Contribuinte e
+  ADN Parâmetros Municipais (exemplos datados de 30/11/2026), mantidos em
+  spec/official/swagger/.
+- Esquemas XSD oficiais, versões 1.00 e 1.01 (fevereiro/2026; pacote NT 009
+  de 20/10/2026), mantidos com bytes intactos em spec/official/xsd/.
+- Manuais do Sistema Nacional NFS-e (ADN v1.1 de 03/11/2026) e anexos
+  (tabelas de municípios, serviços e parametrização) — referenciados, não
+  redistribuídos neste repositório.
+
+Os arquivos em spec/official/ NÃO são cobertos pela licença MIT deste
+repositório (ver LICENSE). São material do governo brasileiro, redistribuído
+aqui apenas como referência técnica para desenvolvimento de integrações;
+consulte os termos de uso originais em gov.br/nfse.gov.br antes de qualquer
+outro uso. O código próprio do simulador (src/, scripts/, tests/) é MIT.
+
+Patch documentado: o pattern XSD oficial TSSerieDPS (`^0{0,4}\d{1,5}$`)
+contém `^`/`$` literais inválidos. Os arquivos oficiais permanecem intactos;
+a correção é aplicada apenas em memória no carregamento (ver
+spec/official/README.md e core/xsd.py).
+
+Este projeto não é afiliado, endossado ou mantido pela Receita Federal,
+pelo Comitê Gestor do NFS-e ou por qualquer órgão público. Não emite
+documento fiscal válido e opera exclusivamente em modo homologação
+(tipoAmbiente=2).

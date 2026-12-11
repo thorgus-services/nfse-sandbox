@@ -1,0 +1,1584 @@
+openapi: 3.1.0
+info:
+  title: NFS-e Nacional - contrato do simulador (lado contribuinte)
+  version: 1.1.0-nt009
+  description: 'Contrato do simulador da API da NFS-e Nacional, restrito ao fluxo do **contribuinte emissor**: emissão (Sefin
+    Nacional), consultas, eventos, distribuição (ADN) e parametrização municipal (somente leitura).
+
+
+    **Origem:** swaggers oficiais da produção restrita (Sefin Nacional, ADN Contribuinte e ADN Parâmetros Municipais; exemplos
+    datados de 30/11/2026), manuais do Sistema Nacional NFS-e (ADN v1.1 de 03/11/2026) e anexos I, II e IV. Conferido operação
+    a operação contra os arquivos oficiais.
+
+
+    **Prefixos de rota preservados** para que a troca simulador/real seja apenas configuração de URL base e certificado: `/SefinNacional`,
+    `/contribuintes`, `/parametrizacao`. A produção restrita da Sefin aparece na documentação ora como `/SefinNacional`, ora
+    como `/API/SefinNacional`; o simulador deve montar os dois.
+
+
+    **Formato dos documentos:** XML UTF-8 conforme XSDs do pacote **NT 009 (20/10/2026)**, assinados com XMLDSIG quando exigido,
+    em gzip + base64 dentro do JSON. Os XSDs de fevereiro/2026 têm o padrão da série quebrado (`^`/`$` literais).
+
+
+    **Certificado:** o simulador exige certificado de cliente (mTLS) mas **não valida validade nem cadeia**; aceita vencido
+    e autoassinado. Mantém apenas a presença de CNPJ/CPF na extensão OID 2.16.76.1.3.3 (E1209), pois define o ator da requisição.
+
+
+    **Fora de escopo:** CNC, manutenção municipal (POST de parâmetros), decisão judicial (bypass), DANFSe (API suspensa pela
+    NT 008/2026) e distribuição municipal.
+
+
+    As listas `x-simulador-erros` indicam os códigos de erro a reproduzir em cada operação. Nos swaggers oficiais, o POST
+    /nfse responde 400 (não foi possível criar), 403 (certificado inválido ou fora dos padrões) e 500; o mapeamento de cada
+    regra de negócio para esses status continua sendo suposição até haver captura real.'
+servers:
+- url: http://localhost:8000
+  description: Simulador local (HTTP/1.1; a Sefin real recusa HTTP/2)
+tags:
+- name: Sefin Nacional - NFS-e
+- name: Sefin Nacional - DPS
+- name: Sefin Nacional - Eventos
+- name: ADN - Distribuição
+- name: ADN - Parametrização municipal
+paths:
+  /SefinNacional/nfse:
+    post:
+      tags:
+      - Sefin Nacional - NFS-e
+      operationId: emitir_nfse
+      summary: Geração síncrona de NFS-e a partir de uma DPS
+      description: Recebe a DPS (XML, assinada ou não conforme o modo do simulador), valida e devolve a NFS-e gerada. Se a
+        DPS trouxer `subst`, gera também o evento de cancelamento por substituição na NFS-e original. Sucesso responde **201**.
+      security:
+      - mtls: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NFSePostRequest'
+            example:
+              dpsXmlGZipB64: H4sIAAAAAAAAA...
+      responses:
+        '201':
+          description: NFS-e gerada com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NFSePostResponseSucesso'
+              example:
+                tipoAmbiente: 2
+                versaoAplicativo: simulador-1.0
+                dataHoraProcessamento: '2026-11-25T10:00:00-03:00'
+                idDps: DPS250750721122233300018100001000000000000001
+                chaveAcesso: '25075072211222333000181000000000000126111234567890'
+                nfseXmlGZipB64: H4sIAAAAAAAAA...
+                alertas: []
+        '400':
+          description: DPS rejeitada por regra de negócio, schema, assinatura ou área de dados.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NFSePostResponseErro'
+              example:
+                tipoAmbiente: 2
+                versaoAplicativo: simulador-1.0
+                dataHoraProcessamento: '2026-11-25T10:00:00-03:00'
+                idDPS: DPS250750721122233300018100001000000000000001
+                erros:
+                - codigo: E0014
+                  descricao: Já existe NFS-e para a DPS informada.
+                  complemento: null
+        '403':
+          description: Certificado digital da transmissão inválido ou fora dos padrões da NFS-e (texto oficial).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NFSePostResponseErro'
+        '500':
+          description: Falha não tratada no processamento.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NFSePostResponseErro'
+      x-simulador-erros:
+      - codigo: E1209
+        quando: Certificado sem CNPJ/CPF na extensão OID 2.16.76.1.3.3 (única verificação de certificado mantida; validade
+          e cadeia são ignoradas).
+      - codigo: E1225
+        quando: Falha ao descompactar gzip/base64.
+      - codigo: E1226
+        quando: XML malformado.
+      - codigo: E1228
+        quando: Uso de prefixo de namespace no XML.
+      - codigo: E1229
+        quando: XML não está em UTF-8.
+      - codigo: E1235
+        quando: XML inválido contra o XSD (DPS_v1.01, pacote NT 009).
+      - codigo: E0714
+        quando: Assinatura XML inválida (integridade, Reference, digest).
+      - codigo: E0717
+        quando: 'Assinatura ausente (configurável: o Emissor Web envia DPS sem assinatura).'
+      - codigo: E0718
+        quando: Assinante diferente do emitente.
+      - codigo: E0004
+        quando: Id da DPS fora do formato (DPS + 42 dígitos).
+      - codigo: E0014
+        quando: Já existe NFS-e para município/emitente/série/número da DPS.
+      - codigo: E0006
+        quando: tpAmb diferente do ambiente do simulador.
+      - codigo: E0008
+        quando: dhEmi posterior ao momento do processamento.
+      - codigo: E0015
+        quando: Data de competência posterior à data de emissão.
+      - codigo: E0112
+        quando: tpEmit=1 com dados de endereço/NIF do prestador.
+      - codigo: E0121
+        quando: tpEmit=1 com nome do prestador informado.
+      - codigo: E0128
+        quando: tpEmit=1 com endereço do prestador informado.
+      - codigo: E0625
+        quando: Alíquota informada para prestador ME/EPP optante do Simples sem retenção.
+      - codigo: E0084
+        quando: Emitente não encontrado no CNC do município (cenário configurável).
+      - codigo: E0120
+        quando: Emitente com cadastro municipal incompatível (cenário configurável).
+      - codigo: E1289
+        quando: vISSQN diferente de vBC x alíquota.
+      - codigo: E9996
+        quando: tpEmit 2 ou 3 (emissão por tomador/intermediário) não suportada neste emissor.
+  /SefinNacional/nfse/{chaveAcesso}:
+    get:
+      tags:
+      - Sefin Nacional - NFS-e
+      operationId: consultar_nfse
+      summary: Consulta NFS-e pela chave de acesso
+      security:
+      - mtls: []
+      parameters:
+      - name: chaveAcesso
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[0-9]{50}$
+          description: Chave de acesso da NFS-e (50 dígitos = Id da NFS-e sem o prefixo 'NFS').
+      responses:
+        '200':
+          description: NFS-e encontrada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NFSeGetResponseSucesso'
+        '400':
+          description: A chave de acesso deve conter 50 números.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResponseErro'
+        '401':
+          description: Não foi possível obter o certificado de cliente.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResponseErro'
+        '403':
+          description: 'Consulta não permitida: o titular do certificado não é ator da NFS-e.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResponseErro'
+        '404':
+          description: Chave de acesso não encontrada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResponseErro'
+  /SefinNacional/dps/{id}:
+    get:
+      tags:
+      - Sefin Nacional - DPS
+      operationId: consultar_dps
+      summary: Retorna a chave de acesso da NFS-e a partir do Id da DPS
+      description: Somente o prestador, tomador ou intermediário da NFS-e (identificado pelo certificado) obtém a chave.
+      security:
+      - mtls: []
+      parameters:
+      - $ref: '#/components/parameters/IdDps'
+      responses:
+        '200':
+          description: Foi gerada NFS-e com o identificador de DPS informado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DpsGetResponse'
+        '400':
+          description: Identificador de DPS inválido.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResponseErro'
+        '404':
+          description: Não foi gerada NFS-e com o identificador de DPS informado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResponseErro'
+    head:
+      tags:
+      - Sefin Nacional - DPS
+      operationId: verificar_dps
+      summary: Verifica se existe NFS-e gerada a partir do Id da DPS
+      description: Atende qualquer titular de certificado; não devolve a chave.
+      security:
+      - mtls: []
+      parameters:
+      - $ref: '#/components/parameters/IdDps'
+      responses:
+        '200':
+          description: Identificador da DPS encontrado.
+        '400':
+          description: Identificador inválido.
+        '404':
+          description: Identificador da DPS não encontrado.
+  /SefinNacional/nfse/{chaveAcesso}/eventos:
+    post:
+      tags:
+      - Sefin Nacional - Eventos
+      operationId: registrar_evento
+      summary: 'Registra um evento de NFS-e (ex.: cancelamento 101101) de forma síncrona'
+      description: O XML do pedido (`pedRegEvento`) vai assinado, quando o tipo de evento exigir, em gzip+base64.
+      security:
+      - mtls: []
+      parameters:
+      - name: chaveAcesso
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[0-9]{50}$
+          description: Chave de acesso da NFS-e (50 dígitos = Id da NFS-e sem o prefixo 'NFS').
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventosPostRequest'
+            example:
+              pedidoRegistroEventoXmlGZipB64: H4sIAAAAAAAAA...
+      responses:
+        '201':
+          description: Evento registrado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventosPostResponseSucesso'
+        '400':
+          description: Pedido rejeitado por regra de negócio.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResponseErro'
+        '401':
+          description: Usuário sem permissão para registrar eventos.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResponseErro'
+      x-simulador-erros:
+      - codigo: E1831
+        quando: NFS-e vinculada não existe.
+      - codigo: E0812
+        quando: CNPJAutor/CPFAutor diferente do titular do certificado.
+      - codigo: E0822
+        quando: Prazo de cancelamento excedido (parametrização do município).
+      - codigo: E0823
+        quando: Valor acima do limite para cancelamento (parametrização do município).
+      - codigo: E0714
+        quando: Assinatura inválida (eventos que exigem assinatura).
+  /SefinNacional/nfse/{chaveAcesso}/eventos/{tipoEvento}/{numSeqEvento}:
+    get:
+      tags:
+      - Sefin Nacional - Eventos
+      operationId: consultar_evento
+      summary: Consulta evento por chave, tipo e número sequencial
+      security:
+      - mtls: []
+      parameters:
+      - name: chaveAcesso
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[0-9]{50}$
+          description: Chave de acesso da NFS-e (50 dígitos = Id da NFS-e sem o prefixo 'NFS').
+      - name: tipoEvento
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[0-9]{6}$
+        description: 'Código do evento, ex.: 101101 (cancelamento).'
+      - name: numSeqEvento
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+          minimum: 1
+      responses:
+        '200':
+          description: Evento encontrado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventosPostResponseSucesso'
+        '401':
+          description: Usuário sem permissão para acessar os eventos.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResponseErro'
+        '404':
+          description: Nenhum evento encontrado para a NFS-e.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResponseErro'
+        '422':
+          description: A requisição violou alguma regra de negócio.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResponseErro'
+  /contribuintes/DFe/{NSU}:
+    get:
+      tags:
+      - ADN - Distribuição
+      operationId: distribuir_dfe_por_nsu
+      summary: Retorna documentos fiscais (NFS-e, eventos) a partir do NSU informado
+      description: Sem `cnpjConsulta`/`cpfConsulta`, devolve os documentos do titular do certificado. Com CNPJ de mesmo CNPJ
+        base do certificado, consulta direta. Com outro CNPJ/CPF, exige procuração (E2245). `lote=true` devolve até um lote
+        de documentos a partir do NSU.
+      security:
+      - mtls: []
+      parameters:
+      - name: NSU
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+          minimum: 0
+        description: NSU a partir do qual os documentos serão retornados (exclusive).
+      - name: cnpjConsulta
+        in: query
+        schema:
+          type: string
+          pattern: ^[0-9A-Z]{14}$
+        description: Opcional. CNPJ completo (sempre 14 dígitos); deve ter o mesmo CNPJ base do certificado ou, caso contrário,
+          exige procuração. Não pode ser informado junto com cpfConsulta (E2244).
+      - name: cpfConsulta
+        in: query
+        schema:
+          type: string
+          pattern: ^[0-9]{11}$
+        description: Opcional. CPF (11 dígitos); exige que seja o CPF do certificado ou que haja procuração.
+      - name: lote
+        in: query
+        schema:
+          type: boolean
+          default: true
+        description: Se verdadeiro, retorna até o tamanho máximo do lote; se falso, retorna apenas um documento.
+      responses:
+        '200':
+          description: Sucesso. Os documentos a partir do NSU informado são retornados em LoteDFe.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoteDistribuicaoNSUResponseConsulta'
+              example:
+                TipoConsulta: InscricaoCertificado
+                StatusProcessamento: DOCUMENTOS_LOCALIZADOS
+                LoteDFe:
+                - NSU: 1
+                  ChaveAcesso: '25075072211222333000181000000000000126111234567890'
+                  TipoDocumento: NFSE
+                  ArquivoXml: H4sIAAAAAAAAA...
+                  DataHoraGeracao: '2026-11-30T10:17:12-03:00'
+                Alertas: []
+                TipoAmbiente: HOMOLOGACAO
+                VersaoAplicativo: 1.0.0.0
+                DataHoraProcessamento: '2026-11-30T10:17:12-03:00'
+        '400':
+          description: Requisição rejeitada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoteDistribuicaoNSUResponseConsulta'
+              examples:
+                Certificado inválido:
+                  value:
+                    TipoConsulta: InscricaoCertificado
+                    StatusProcessamento: REJEICAO
+                    Alertas: []
+                    Erros:
+                    - Codigo: E2210
+                      Descricao: Certificado de transmissão inválido.
+                    TipoAmbiente: HOMOLOGACAO
+                    VersaoAplicativo: 1.0.0.0
+                    DataHoraProcessamento: '2026-11-30T10:17:12-03:00'
+                cnpjConsulta e cpfConsulta informados:
+                  value:
+                    TipoConsulta: InscricaoCertificado
+                    StatusProcessamento: REJEICAO
+                    Alertas: []
+                    Erros:
+                    - Codigo: E2244
+                      Descricao: Somente um dos campos cnpjConsulta ou cpfConsulta deve ser preenchido.
+                    TipoAmbiente: HOMOLOGACAO
+                    VersaoAplicativo: 1.0.0.0
+                    DataHoraProcessamento: '2026-11-30T10:17:12-03:00'
+                CNPJ base diferente do solicitante:
+                  value:
+                    TipoConsulta: InscricaoCertificado
+                    StatusProcessamento: REJEICAO
+                    Alertas: []
+                    Erros:
+                    - Codigo: E2243
+                      Descricao: O CNPJ informado na consulta deve ter o mesmo CNPJ Base do Contribuinte solicitante.
+                    TipoAmbiente: HOMOLOGACAO
+                    VersaoAplicativo: 1.0.0.0
+                    DataHoraProcessamento: '2026-11-30T10:17:12-03:00'
+                CNPJ consultado inválido:
+                  value:
+                    TipoConsulta: InscricaoCertificado
+                    StatusProcessamento: REJEICAO
+                    Alertas: []
+                    Erros:
+                    - Codigo: E2246
+                      Descricao: O CNPJ informado na consulta é inválido (dígito verificador).
+                    TipoAmbiente: HOMOLOGACAO
+                    VersaoAplicativo: 1.0.0.0
+                    DataHoraProcessamento: '2026-11-30T10:17:12-03:00'
+                CPF consultado inválido:
+                  value:
+                    TipoConsulta: InscricaoCertificado
+                    StatusProcessamento: REJEICAO
+                    Alertas: []
+                    Erros:
+                    - Codigo: E2247
+                      Descricao: O CPF informado na consulta é inválido (dígito verificador).
+                    TipoAmbiente: HOMOLOGACAO
+                    VersaoAplicativo: 1.0.0.0
+                    DataHoraProcessamento: '2026-11-30T10:17:12-03:00'
+                Sem procuração:
+                  value:
+                    TipoConsulta: InscricaoCertificado
+                    StatusProcessamento: REJEICAO
+                    Alertas: []
+                    Erros:
+                    - Codigo: E2245
+                      Descricao: Não há procuração da inscrição 12345678000190 para a inscrição 98765432000110.
+                    TipoAmbiente: HOMOLOGACAO
+                    VersaoAplicativo: 1.0.0.0
+                    DataHoraProcessamento: '2026-11-30T10:17:12-03:00'
+        '404':
+          description: Nenhum documento localizado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoteDistribuicaoNSUResponseConsulta'
+              examples:
+                Lote - nenhum documento:
+                  value:
+                    TipoConsulta: InscricaoCertificado
+                    StatusProcessamento: NENHUM_DOCUMENTO_LOCALIZADO
+                    Alertas: []
+                    Erros:
+                    - Codigo: E2220
+                      Descricao: Nenhum documento localizado - não existem documentos fiscais para o Contribuinte a partir
+                        do NSU informado.
+                    TipoAmbiente: HOMOLOGACAO
+                    VersaoAplicativo: 1.0.0.0
+                    DataHoraProcessamento: '2026-11-30T10:17:12-03:00'
+                NSU único - nenhum documento:
+                  value:
+                    TipoConsulta: InscricaoCertificado
+                    StatusProcessamento: NENHUM_DOCUMENTO_LOCALIZADO
+                    Alertas: []
+                    Erros:
+                    - Codigo: E2230
+                      Descricao: Nenhum documento localizado - não existe documento fiscal para o Contribuinte com o NSU informado.
+                    TipoAmbiente: HOMOLOGACAO
+                    VersaoAplicativo: 1.0.0.0
+                    DataHoraProcessamento: '2026-11-30T10:17:12-03:00'
+      x-simulador-erros:
+      - codigo: E1209
+        quando: Certificado sem CNPJ/CPF (OID 2.16.76.1.3.3).
+      - codigo: E2220
+        quando: 'Lote: nenhum documento a partir do NSU (confirmado no swagger oficial; o Anexo IV cita E2215, desatualizado).'
+      - codigo: E2230
+        quando: 'lote=false: não existe documento com o NSU informado.'
+      - codigo: E2210
+        quando: 'Certificado de transmissão inválido (no simulador: ausência de certificado ou de CNPJ/CPF).'
+      - codigo: E2243
+        quando: O CNPJ informado na consulta deve ter o mesmo CNPJ base do contribuinte solicitante.
+      - codigo: E2244
+        quando: cnpjConsulta e cpfConsulta informados juntos.
+      - codigo: E2245
+        quando: Sem procuração da inscrição consultada para o titular do certificado.
+      - codigo: E2246
+        quando: CNPJ da consulta com dígito verificador inválido.
+      - codigo: E2247
+        quando: CPF da consulta com dígito verificador inválido.
+      - codigo: E999
+        quando: Falha não tratada.
+  /contribuintes/NFSe/{ChaveAcesso}/Eventos:
+    get:
+      tags:
+      - ADN - Distribuição
+      operationId: distribuir_eventos_por_chave
+      summary: Retorna a NFS-e e os eventos vinculados à chave de acesso
+      security:
+      - mtls: []
+      parameters:
+      - name: ChaveAcesso
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[0-9]{50}$
+          description: Chave de acesso da NFS-e (50 dígitos = Id da NFS-e sem o prefixo 'NFS').
+      responses:
+        '200':
+          description: Documentos localizados.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoteDistribuicaoNSUResponse'
+        '404':
+          description: Nenhum documento localizado para a chave.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoteDistribuicaoNSUResponse'
+              examples:
+                Nenhum evento localizado:
+                  value:
+                    StatusProcessamento: NENHUM_DOCUMENTO_LOCALIZADO
+                    Alertas: []
+                    Erros:
+                    - Codigo: E2240
+                      Descricao: Nenhum documento localizado -não existem documentos fiscais para a chave de acesso informada.
+                    TipoAmbiente: HOMOLOGACAO
+                    VersaoAplicativo: 1.0.0.0
+                    DataHoraProcessamento: '2026-11-30T10:17:12-03:00'
+                NFS-e não referencia o contribuinte:
+                  value:
+                    StatusProcessamento: NENHUM_DOCUMENTO_LOCALIZADO
+                    Alertas: []
+                    Erros:
+                    - Codigo: E2241
+                      Descricao: Chave de acesso da NFS-e não referencia o Contribuinte solicitante e por isso não pode ser
+                        compartilhado.
+                    TipoAmbiente: HOMOLOGACAO
+                    VersaoAplicativo: 1.0.0.0
+                    DataHoraProcessamento: '2026-11-30T10:17:12-03:00'
+      x-simulador-erros:
+      - codigo: E2240
+        quando: Nenhum documento localizado para a chave informada.
+      - codigo: E2241
+        quando: Chave de acesso não referencia o contribuinte solicitante (ou a nota ainda não foi distribuída).
+  /parametrizacao/{codigoMunicipio}/convenio:
+    get:
+      tags:
+      - ADN - Parametrização municipal
+      operationId: parametros_convenio
+      summary: Parâmetros do convênio do município
+      security:
+      - mtls: []
+      parameters:
+      - name: codigoMunicipio
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+          description: Código IBGE do município (7 dígitos).
+      responses:
+        '200':
+          description: Sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResultadoConsultaConfiguracoesConvenio'
+        '400':
+          description: Requisição inválida.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResultadoConsultaConfiguracoesConvenio'
+        '404':
+          description: Município/serviço sem parametrização.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResultadoConsultaConfiguracoesConvenio'
+  /parametrizacao/{codigoMunicipio}/{codigoServico}/{competencia}/aliquota:
+    get:
+      tags:
+      - ADN - Parametrização municipal
+      operationId: parametros_aliquota
+      summary: Alíquota vigente do serviço na competência
+      security:
+      - mtls: []
+      parameters:
+      - name: codigoMunicipio
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+          description: Código IBGE do município (7 dígitos).
+      - name: codigoServico
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Código de tributação nacional (cTribNac, 6 dígitos) ou código completo do serviço.
+      - name: competencia
+        in: path
+        required: true
+        schema:
+          type: string
+          format: date-time
+        description: Competência da consulta. O contrato oficial declara date-time; o simulador deve aceitar também data simples
+          (yyyy-MM-dd).
+      responses:
+        '200':
+          description: Sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResultadoConsultaAliquotas'
+        '400':
+          description: Requisição inválida.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResultadoConsultaAliquotas'
+        '404':
+          description: Município/serviço sem parametrização.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResultadoConsultaAliquotas'
+  /parametrizacao/{codigoMunicipio}/{codigoServico}/historicoaliquotas:
+    get:
+      tags:
+      - ADN - Parametrização municipal
+      operationId: parametros_historico_aliquotas
+      summary: Histórico de alíquotas do serviço
+      security:
+      - mtls: []
+      parameters:
+      - name: codigoMunicipio
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+          description: Código IBGE do município (7 dígitos).
+      - name: codigoServico
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Código de tributação nacional (cTribNac, 6 dígitos) ou código completo do serviço.
+      responses:
+        '200':
+          description: Sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResultadoConsultaAliquotas'
+        '400':
+          description: Requisição inválida.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResultadoConsultaAliquotas'
+        '404':
+          description: Município/serviço sem parametrização.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResultadoConsultaAliquotas'
+  /parametrizacao/{codigoMunicipio}/{codigoServico}/{competencia}/regimes_especiais:
+    get:
+      tags:
+      - ADN - Parametrização municipal
+      operationId: parametros_regimes_especiais
+      summary: Regimes especiais de tributação do serviço
+      security:
+      - mtls: []
+      parameters:
+      - name: codigoMunicipio
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+          description: Código IBGE do município (7 dígitos).
+      - name: codigoServico
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Código de tributação nacional (cTribNac, 6 dígitos) ou código completo do serviço.
+      - name: competencia
+        in: path
+        required: true
+        schema:
+          type: string
+          format: date-time
+        description: Competência da consulta. O contrato oficial declara date-time; o simulador deve aceitar também data simples
+          (yyyy-MM-dd).
+      responses:
+        '200':
+          description: Sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResultadoConsultaRegimesEspeciais'
+        '400':
+          description: Requisição inválida.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResultadoConsultaRegimesEspeciais'
+        '404':
+          description: Município/serviço sem parametrização.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResultadoConsultaRegimesEspeciais'
+  /parametrizacao/{codigoMunicipio}/{competencia}/retencoes:
+    get:
+      tags:
+      - ADN - Parametrização municipal
+      operationId: parametros_retencoes
+      summary: Retenções devidas ao município na competência
+      security:
+      - mtls: []
+      parameters:
+      - name: codigoMunicipio
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+          description: Código IBGE do município (7 dígitos).
+      - name: competencia
+        in: path
+        required: true
+        schema:
+          type: string
+          format: date-time
+        description: Competência da consulta. O contrato oficial declara date-time; o simulador deve aceitar também data simples
+          (yyyy-MM-dd).
+      responses:
+        '200':
+          description: Sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResultadoConsultaRetencoes'
+        '400':
+          description: Requisição inválida.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResultadoConsultaRetencoes'
+        '404':
+          description: Município/serviço sem parametrização.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResultadoConsultaRetencoes'
+  /parametrizacao/{codigoMunicipio}/{numeroBeneficio}/{competencia}/beneficio:
+    get:
+      tags:
+      - ADN - Parametrização municipal
+      operationId: parametros_beneficio
+      summary: Benefício municipal pelo número
+      security:
+      - mtls: []
+      parameters:
+      - name: codigoMunicipio
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+          description: Código IBGE do município (7 dígitos).
+      - name: numeroBeneficio
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: competencia
+        in: path
+        required: true
+        schema:
+          type: string
+          format: date-time
+        description: Competência da consulta. O contrato oficial declara date-time; o simulador deve aceitar também data simples
+          (yyyy-MM-dd).
+      responses:
+        '200':
+          description: Sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResultadoConsultaBeneficio'
+        '400':
+          description: Requisição inválida.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResultadoConsultaBeneficio'
+        '404':
+          description: Município/serviço sem parametrização.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResultadoConsultaBeneficio'
+components:
+  securitySchemes:
+    mtls:
+      type: mutualTLS
+      description: Certificado de cliente exigido; sem validação de validade/cadeia no simulador.
+  parameters:
+    IdDps:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: ^DPS[0-9]{42}$
+      description: 'Id da DPS: ''DPS'' + município emissor (7) + tipo de inscrição (1) + inscrição federal (14) + série (5)
+        + número (15).'
+  schemas:
+    MensagemProcessamento:
+      type: object
+      description: Mensagem de erro/alerta da Sefin. Em campo real o casing varia (camelCase na OpenAPI; PascalCase relatado
+        em alguns erros) - clientes devem ser tolerantes.
+      properties:
+        codigo:
+          type: string
+        descricao:
+          type: string
+        complemento:
+          type:
+          - string
+          - 'null'
+    NFSePostRequest:
+      type: object
+      required:
+      - dpsXmlGZipB64
+      properties:
+        dpsXmlGZipB64:
+          type: string
+          format: byte
+          description: DPS (elemento DPS, schema DPS_v1.01). XML compactado em gzip e codificado em base64 (base64Binary).
+    NFSePostResponseSucesso:
+      type: object
+      required:
+      - tipoAmbiente
+      - versaoAplicativo
+      - dataHoraProcessamento
+      - idDps
+      - chaveAcesso
+      - nfseXmlGZipB64
+      properties:
+        tipoAmbiente:
+          type: integer
+          format: int32
+          enum:
+          - 1
+          - 2
+          description: 1 = Produção, 2 = Homologação.
+        versaoAplicativo:
+          type: string
+          description: Versão do aplicativo que processou a requisição.
+        dataHoraProcessamento:
+          type: string
+          format: date-time
+        idDps:
+          type: string
+          pattern: ^DPS[0-9]{42}$
+        chaveAcesso:
+          type: string
+          pattern: ^[0-9]{50}$
+          description: Chave de acesso da NFS-e (50 dígitos = Id da NFS-e sem o prefixo 'NFS').
+        nfseXmlGZipB64:
+          type: string
+          format: byte
+          description: NFS-e gerada (schema NFSe_v1.01). XML compactado em gzip e codificado em base64 (base64Binary).
+        alertas:
+          type: array
+          items:
+            $ref: '#/components/schemas/MensagemProcessamento'
+    NFSePostResponseErro:
+      type: object
+      required:
+      - tipoAmbiente
+      - versaoAplicativo
+      - dataHoraProcessamento
+      - erros
+      properties:
+        tipoAmbiente:
+          type: integer
+          format: int32
+          enum:
+          - 1
+          - 2
+          description: 1 = Produção, 2 = Homologação.
+        versaoAplicativo:
+          type: string
+          description: Versão do aplicativo que processou a requisição.
+        dataHoraProcessamento:
+          type: string
+          format: date-time
+        idDPS:
+          type: string
+          description: Id da DPS, quando foi possível extraí-lo do XML.
+        erros:
+          type: array
+          items:
+            $ref: '#/components/schemas/MensagemProcessamento'
+    NFSeGetResponseSucesso:
+      type: object
+      required:
+      - tipoAmbiente
+      - versaoAplicativo
+      - dataHoraProcessamento
+      - chaveAcesso
+      - nfseXmlGZipB64
+      properties:
+        tipoAmbiente:
+          type: integer
+          format: int32
+          enum:
+          - 1
+          - 2
+          description: 1 = Produção, 2 = Homologação.
+        versaoAplicativo:
+          type: string
+          description: Versão do aplicativo que processou a requisição.
+        dataHoraProcessamento:
+          type: string
+          format: date-time
+        chaveAcesso:
+          type: string
+          pattern: ^[0-9]{50}$
+          description: Chave de acesso da NFS-e (50 dígitos = Id da NFS-e sem o prefixo 'NFS').
+        nfseXmlGZipB64:
+          type: string
+          format: byte
+          description: NFS-e. XML compactado em gzip e codificado em base64 (base64Binary).
+    DpsGetResponse:
+      type: object
+      required:
+      - tipoAmbiente
+      - versaoAplicativo
+      - dataHoraProcessamento
+      - idDps
+      - chaveAcesso
+      properties:
+        tipoAmbiente:
+          type: integer
+          format: int32
+          enum:
+          - 1
+          - 2
+          description: 1 = Produção, 2 = Homologação.
+        versaoAplicativo:
+          type: string
+          description: Versão do aplicativo que processou a requisição.
+        dataHoraProcessamento:
+          type: string
+          format: date-time
+        idDps:
+          type: string
+        chaveAcesso:
+          type: string
+          pattern: ^[0-9]{50}$
+          description: Chave de acesso da NFS-e (50 dígitos = Id da NFS-e sem o prefixo 'NFS').
+    ResponseErro:
+      type: object
+      required:
+      - tipoAmbiente
+      - versaoAplicativo
+      - dataHoraProcessamento
+      - erro
+      description: Resposta de erro padrão (um único erro).
+      properties:
+        tipoAmbiente:
+          type: integer
+          format: int32
+          enum:
+          - 1
+          - 2
+          description: 1 = Produção, 2 = Homologação.
+        versaoAplicativo:
+          type: string
+          description: Versão do aplicativo que processou a requisição.
+        dataHoraProcessamento:
+          type: string
+          format: date-time
+        erro:
+          $ref: '#/components/schemas/MensagemProcessamento'
+    EventosPostRequest:
+      type: object
+      required:
+      - pedidoRegistroEventoXmlGZipB64
+      properties:
+        pedidoRegistroEventoXmlGZipB64:
+          type: string
+          format: byte
+          description: Pedido de registro de evento (elemento pedRegEvento, schema pedRegEvento_v1.01). XML compactado em
+            gzip e codificado em base64 (base64Binary).
+    EventosPostResponseSucesso:
+      type: object
+      required:
+      - tipoAmbiente
+      - versaoAplicativo
+      - dataHoraProcessamento
+      - eventoXmlGZipB64
+      properties:
+        tipoAmbiente:
+          type: integer
+          format: int32
+          enum:
+          - 1
+          - 2
+          description: 1 = Produção, 2 = Homologação.
+        versaoAplicativo:
+          type: string
+          description: Versão do aplicativo que processou a requisição.
+        dataHoraProcessamento:
+          type: string
+          format: date-time
+        eventoXmlGZipB64:
+          type: string
+          format: byte
+          description: Evento gerado (elemento evento, schema evento_v1.01). XML compactado em gzip e codificado em base64
+            (base64Binary).
+    TipoAmbiente:
+      type: string
+      enum:
+      - PRODUCAO
+      - HOMOLOGACAO
+    StatusProcessamentoDistribuicao:
+      type: string
+      enum:
+      - REJEICAO
+      - NENHUM_DOCUMENTO_LOCALIZADO
+      - DOCUMENTOS_LOCALIZADOS
+    TipoDocumentoRequisicao:
+      type: string
+      enum:
+      - NENHUM
+      - DPS
+      - PEDIDO_REGISTRO_EVENTO
+      - NFSE
+      - EVENTO
+      - CNC
+    TipoEvento:
+      type: string
+      enum:
+      - CANCELAMENTO
+      - SOLICITACAO_CANCELAMENTO_ANALISE_FISCAL
+      - CANCELAMENTO_POR_SUBSTITUICAO
+      - CANCELAMENTO_DEFERIDO_ANALISE_FISCAL
+      - CANCELAMENTO_INDEFERIDO_ANALISE_FISCAL
+      - CONFIRMACAO_PRESTADOR
+      - REJEICAO_PRESTADOR
+      - CONFIRMACAO_TOMADOR
+      - REJEICAO_TOMADOR
+      - CONFIRMACAO_INTERMEDIARIO
+      - REJEICAO_INTERMEDIARIO
+      - CONFIRMACAO_TACITA
+      - ANULACAO_REJEICAO
+      - CANCELAMENTO_POR_OFICIO
+      - BLOQUEIO_POR_OFICIO
+      - DESBLOQUEIO_POR_OFICIO
+      - INCLUSAO_NFSE_DAN
+      - TRIBUTOS_NFSE_RECOLHIDOS
+    MensagemProcessamentoAdn:
+      type: object
+      description: Mensagem do ADN (PascalCase).
+      properties:
+        Codigo:
+          type:
+          - string
+          - 'null'
+        Descricao:
+          type:
+          - string
+          - 'null'
+        Complemento:
+          type:
+          - string
+          - 'null'
+    DistribuicaoNSU:
+      type: object
+      properties:
+        NSU:
+          type:
+          - integer
+          - 'null'
+          format: int64
+        ChaveAcesso:
+          type:
+          - string
+          - 'null'
+        TipoDocumento:
+          $ref: '#/components/schemas/TipoDocumentoRequisicao'
+        TipoEvento:
+          oneOf:
+          - $ref: '#/components/schemas/TipoEvento'
+          - type: 'null'
+        ArquivoXml:
+          type:
+          - string
+          - 'null'
+          description: Documento. XML compactado em gzip e codificado em base64 (base64Binary).
+        DataHoraGeracao:
+          type:
+          - string
+          - 'null'
+          format: date-time
+    LoteDistribuicaoNSUResponse:
+      type: object
+      properties:
+        StatusProcessamento:
+          $ref: '#/components/schemas/StatusProcessamentoDistribuicao'
+        LoteDFe:
+          type:
+          - array
+          - 'null'
+          items:
+            $ref: '#/components/schemas/DistribuicaoNSU'
+        Alertas:
+          type:
+          - array
+          - 'null'
+          items:
+            $ref: '#/components/schemas/MensagemProcessamentoAdn'
+        Erros:
+          type:
+          - array
+          - 'null'
+          items:
+            $ref: '#/components/schemas/MensagemProcessamentoAdn'
+        TipoAmbiente:
+          $ref: '#/components/schemas/TipoAmbiente'
+        VersaoAplicativo:
+          type:
+          - string
+          - 'null'
+        DataHoraProcessamento:
+          type: string
+          format: date-time
+    TipoSimNao:
+      type: integer
+      format: int32
+      enum:
+      - 0
+      - 1
+      - -1
+      description: Valores numéricos conforme OpenAPI oficial; a semântica não é documentada nela.
+    TipoSituacaoEmissaoPadraoContribuintesRFB:
+      type: integer
+      format: int32
+      enum:
+      - 0
+      - 1
+      - -1
+      description: Valores numéricos conforme OpenAPI oficial; a semântica não é documentada nela.
+    TipoConvenio:
+      type: integer
+      format: int32
+      enum:
+      - 1
+      - 2
+      description: Valores numéricos conforme OpenAPI oficial; a semântica não é documentada nela.
+    TipoInscricao:
+      type: integer
+      format: int32
+      enum:
+      - 0
+      - 1
+      - 2
+      - 3
+      - 4
+      description: Valores numéricos conforme OpenAPI oficial; a semântica não é documentada nela.
+    TipoBeneficioMunicipal:
+      type: integer
+      format: int32
+      enum:
+      - 1
+      - 2
+      - 3
+      - 4
+      description: Valores numéricos conforme OpenAPI oficial; a semântica não é documentada nela.
+    TipoReducaoBaseDeCalculo:
+      type: integer
+      format: int32
+      enum:
+      - 1
+      - 2
+      description: Valores numéricos conforme OpenAPI oficial; a semântica não é documentada nela.
+    TipoConfiguracaoRegimeEspecial:
+      type: integer
+      format: int32
+      enum:
+      - 1
+      - 2
+      - 3
+      description: Valores numéricos conforme OpenAPI oficial; a semântica não é documentada nela.
+    TipoRetencaoISSQN:
+      type: integer
+      format: int32
+      enum:
+      - 0
+      - 1
+      - 2
+      - 3
+      description: Valores numéricos conforme OpenAPI oficial; a semântica não é documentada nela.
+    ParametrosConfiguracaoConvenio:
+      type: object
+      properties:
+        tipoConvenioDeserializationSetter:
+          $ref: '#/components/schemas/TipoConvenio'
+        aderenteAmbienteNacional:
+          $ref: '#/components/schemas/TipoSimNao'
+        aderenteEmissorNacional:
+          $ref: '#/components/schemas/TipoSimNao'
+        situacaoEmissaoPadraoContribuintesRFB:
+          $ref: '#/components/schemas/TipoSituacaoEmissaoPadraoContribuintesRFB'
+        aderenteMAN:
+          $ref: '#/components/schemas/TipoSimNao'
+        permiteAproveitametoDeCreditos:
+          type:
+          - boolean
+          - 'null'
+    ResultadoConsultaConfiguracoesConvenio:
+      type: object
+      properties:
+        mensagem:
+          type:
+          - string
+          - 'null'
+        parametrosConvenio:
+          $ref: '#/components/schemas/ParametrosConfiguracaoConvenio'
+    Aliquota:
+      type: object
+      properties:
+        Incidencia:
+          type:
+          - string
+          - 'null'
+        Aliq:
+          type:
+          - number
+          - 'null'
+          format: double
+        DtIni:
+          type: string
+          format: date-time
+        DtFim:
+          type:
+          - string
+          - 'null'
+          format: date-time
+    ResultadoConsultaAliquotas:
+      type: object
+      properties:
+        mensagem:
+          type:
+          - string
+          - 'null'
+        aliquotas:
+          type:
+          - object
+          - 'null'
+          description: Mapa código do serviço -> lista de alíquotas vigentes.
+          additionalProperties:
+            type: array
+            items:
+              $ref: '#/components/schemas/Aliquota'
+    RegimeEspecial:
+      type: object
+      properties:
+        situacao:
+          $ref: '#/components/schemas/TipoConfiguracaoRegimeEspecial'
+        dataInicio:
+          type: string
+          format: date-time
+        dataFim:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        observacoes:
+          type:
+          - string
+          - 'null'
+    ResultadoConsultaRegimesEspeciais:
+      type: object
+      properties:
+        mensagem:
+          type:
+          - string
+          - 'null'
+        regimesEspeciais:
+          type:
+          - object
+          - 'null'
+          description: Mapa serviço -> (mapa regime -> lista de vigências).
+          additionalProperties:
+            type: object
+            additionalProperties:
+              type: array
+              items:
+                $ref: '#/components/schemas/RegimeEspecial'
+    RetencaoArtigoSexto:
+      type: object
+      properties:
+        dataInicioVigencia:
+          type: string
+          format: date-time
+        dataFimVigencia:
+          type:
+          - string
+          - 'null'
+          format: date-time
+    RetencoesArtigoSexto:
+      type: object
+      properties:
+        habilitado:
+          type: boolean
+        historico:
+          type:
+          - array
+          - 'null'
+          items:
+            $ref: '#/components/schemas/RetencaoArtigoSexto'
+    RetencaoMunicipalServico:
+      type: object
+      properties:
+        dataInicioVigencia:
+          type: string
+          format: date-time
+        dataFimVigencia:
+          type:
+          - string
+          - 'null'
+          format: date-time
+    RetencaoMunicipalPorCodigoServico:
+      type: object
+      properties:
+        codigoCompleto:
+          type:
+          - string
+          - 'null'
+        historico:
+          type:
+          - array
+          - 'null'
+          items:
+            $ref: '#/components/schemas/RetencaoMunicipalServico'
+    RetencaoMunicipal:
+      type: object
+      properties:
+        descricao:
+          type:
+          - string
+          - 'null'
+        dataInicioVigencia:
+          type: string
+          format: date-time
+        dataFimVigencia:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        tiposRetencao:
+          type:
+          - array
+          - 'null'
+          items:
+            $ref: '#/components/schemas/TipoRetencaoISSQN'
+        servicos:
+          type:
+          - array
+          - 'null'
+          items:
+            $ref: '#/components/schemas/RetencaoMunicipalPorCodigoServico'
+    Retencoes:
+      type: object
+      properties:
+        artigoSexto:
+          $ref: '#/components/schemas/RetencoesArtigoSexto'
+        retencoesMunicipais:
+          type:
+          - array
+          - 'null'
+          items:
+            $ref: '#/components/schemas/RetencaoMunicipal'
+    ResultadoConsultaRetencoes:
+      type: object
+      properties:
+        mensagem:
+          type:
+          - string
+          - 'null'
+        retencoes:
+          $ref: '#/components/schemas/Retencoes'
+    BeneficioServico:
+      type: object
+      properties:
+        codigoServico:
+          type:
+          - string
+          - 'null'
+        dataInicioVigencia:
+          type: string
+          format: date-time
+        dataFimVigencia:
+          type:
+          - string
+          - 'null'
+          format: date-time
+    BeneficioInscricao:
+      type: object
+      properties:
+        tipoInscricao:
+          $ref: '#/components/schemas/TipoInscricao'
+        inscricao:
+          type:
+          - string
+          - 'null'
+        dataInicioVigencia:
+          type: string
+          format: date-time
+        dataFimVigencia:
+          type:
+          - string
+          - 'null'
+          format: date-time
+    Beneficio:
+      type: object
+      properties:
+        codigoBeneficio:
+          type:
+          - string
+          - 'null'
+        descricao:
+          type:
+          - string
+          - 'null'
+        dataInicioVigencia:
+          type: string
+          format: date-time
+        dataFimVigencia:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        tipoBeneficio:
+          $ref: '#/components/schemas/TipoBeneficioMunicipal'
+        tipoReducaoBC:
+          $ref: '#/components/schemas/TipoReducaoBaseDeCalculo'
+        reducaoPercentualBC:
+          type:
+          - number
+          - 'null'
+          format: double
+        aliquotaDiferenciada:
+          type:
+          - number
+          - 'null'
+          format: double
+        restritoAoMunicipio:
+          type:
+          - boolean
+          - 'null'
+        servicos:
+          type:
+          - array
+          - 'null'
+          items:
+            $ref: '#/components/schemas/BeneficioServico'
+        contribuintes:
+          type:
+          - array
+          - 'null'
+          items:
+            $ref: '#/components/schemas/BeneficioInscricao'
+    ResultadoConsultaBeneficio:
+      type: object
+      properties:
+        mensagem:
+          type:
+          - string
+          - 'null'
+        beneficio:
+          $ref: '#/components/schemas/Beneficio'
+    TipoConsultaDistribuicao:
+      type: string
+      enum:
+      - InscricaoCertificado
+      - CnpjBase
+      - Procuracao
+      description: 'Como a consulta foi autorizada: titular do certificado, mesmo CNPJ base ou procuração. Nas rejeições o
+        valor padrão é InscricaoCertificado.'
+    LoteDistribuicaoNSUResponseConsulta:
+      type: object
+      properties:
+        TipoConsulta:
+          $ref: '#/components/schemas/TipoConsultaDistribuicao'
+        StatusProcessamento:
+          $ref: '#/components/schemas/StatusProcessamentoDistribuicao'
+        LoteDFe:
+          type:
+          - array
+          - 'null'
+          items:
+            $ref: '#/components/schemas/DistribuicaoNSU'
+        Alertas:
+          type:
+          - array
+          - 'null'
+          items:
+            $ref: '#/components/schemas/MensagemProcessamentoAdn'
+        Erros:
+          type:
+          - array
+          - 'null'
+          items:
+            $ref: '#/components/schemas/MensagemProcessamentoAdn'
+        TipoAmbiente:
+          $ref: '#/components/schemas/TipoAmbiente'
+        VersaoAplicativo:
+          type:
+          - string
+          - 'null'
+        DataHoraProcessamento:
+          type: string
+          format: date-time

@@ -1,0 +1,29 @@
+# Feature: Project Setup (PLANO fase 1)
+
+## 1. Objective
+Inicializar o projeto conforme `.harness/rules/toolchain.md` e a fase 1 do `PLANO.md`:
+toolchain uv + ruff + ty + pytest + taskipy, git + hooks do harness, sensores determinísticos
+e material oficial em `spec/official/`. Nenhum código de negócio é implementado nesta fase.
+
+## 2. Scope
+- **In Scope:** `pyproject.toml` com deps e configs; `.python-version` (3.12); `uv.lock`;
+  esqueleto mínimo do pacote (`src/nfse_sandbox/__init__.py`) + teste smoke unitário;
+  git init + `node .harness/cli.mjs init`; sensores em `.harness/config.json`;
+  mover 5 swaggers para `spec/official/swagger/`; copiar XSDs 1.00/1.01 intactos para
+  `spec/official/xsd/`; `spec/official/README.md` com procedência e exclusão da MIT.
+- **Out of Scope:** qualquer módulo de negócio (core/, api/, certs/), extração de regras
+  dos manuais (fase 2), geradores/examples (fase 5), testes de integração/e2e.
+
+## 3. Architectural Impact
+- **Target Modules/Files:** `pyproject.toml`, `.python-version`, `.gitignore`,
+  `src/nfse_sandbox/__init__.py`, `tests/unit/test_package.py`, `.harness/config.json`,
+  `spec/official/`.
+- **Contracts & Dependencies:** configs seguem `.harness/rules/toolchain.md`;
+  XSDs/swaggers são material oficial (bytes intactos, excluídos da MIT — ver NOTICE).
+
+## 4. Global Acceptance Criteria
+- [ ] `uv sync` instala o projeto (Python 3.12) e `uv run task check` passa (lint + ty + pytest).
+- [ ] Hooks do harness ativos (`core.hooksPath=.githooks`) e sensores pre-commit/pre-push verdes.
+- [ ] XSDs em `spec/official/xsd/` byte-idênticos à origem; 5 swaggers movidos com `git mv`.
+- [ ] Nenhum módulo de negócio criado (apenas `__init__.py` + teste smoke).
+- [ ] All `pre-commit` and `pre-push` sensors pass with zero errors.

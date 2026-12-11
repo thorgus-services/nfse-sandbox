@@ -1,0 +1,7 @@
+{
+  "enforceStateOnCommit": true,
+  "sensors": {
+    "pre-commit": [],
+    "pre-push": []
+  }
+}

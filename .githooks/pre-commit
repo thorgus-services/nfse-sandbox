@@ -1,0 +1,2 @@
+#!/bin/sh
+node .harness/cli.mjs check --stage=pre-commit

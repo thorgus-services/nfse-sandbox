@@ -1,0 +1,34 @@
+# Playbook: 04 - Execute Next Task (Atomic Cycle)
+
+Execute exactly one pending task from the active feature, validate against sensors, and persist state to disk.
+
+Follow these steps in exact order:
+
+1. **Sync State & Verify Disk:**
+   - Read `.harness/state/active.json` to get `activeFeatureDir`. If `null`, inform the user there is no active feature and stop.
+   - Read `.harness/state/progress.md`, `<activeFeatureDir>/tasks.md`, and `.harness/lessons.md`.
+   - Run `git status` and `git log -n 2` to confirm the working tree is clean and aligned with `progress.md`. If unexpected dirty files exist, stop and report.
+
+2. **Select Single Task:**
+   - Find the first unchecked task (`- [ ]`) in `<activeFeatureDir>/tasks.md`.
+   - If no unchecked tasks remain, inform the user that implementation is complete and instruct them to review the PR and run **`retro`**.
+   - Read `<activeFeatureDir>/spec.md` (and `design.md`, if present) plus relevant `.harness/rules/` files scoped strictly to this task.
+
+3. **Implement & Validate Sensors:**
+   - Write the production code and automated tests required by the task's acceptance criteria.
+   - Run `node .harness/cli.mjs check --stage=pre-commit` (and any fast test commands specified in `AGENTS.md`).
+   - If any sensor fails, fix the issues until all checks pass 100%.
+
+4. **Persist Handover & Atomic Commit:**
+   - Mark the completed task as `- [x]` in `<activeFeatureDir>/tasks.md`.
+   - Rewrite `.harness/state/progress.md` containing:
+     - Active feature and updated count (`X/Y tasks completed`).
+     - Concise summary of changes and modified files.
+     - Next unchecked task (`T0X`) or completion notice.
+     - Any edge cases or pitfalls discovered during this task (under *Critical Context*).
+   - Create an atomic commit:
+     `git add . && git commit -m "feat(<slug>): <short description> [<task-id>]"`
+
+5. **Clean Termination:**
+   - Confirm that the commit and updated state are saved to disk.
+   - Inform the user that they can safely **clear context (`/clear`)** or **close/reboot** their session.

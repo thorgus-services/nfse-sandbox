@@ -1,0 +1,25 @@
+# Playbook: 03 - Execution Plan (Atomic Tasks)
+
+Break the specification (and design, if present) into small, sequential, and verifiable tasks.
+
+Follow these steps in exact order:
+
+1. **Load Active Feature Artifacts:**
+   - Read `.harness/state/active.json` to get `activeFeatureDir`.
+   - Read `<activeFeatureDir>/spec.md` and `.harness/lessons.md`.
+   - Check if `<activeFeatureDir>/design.md` exists; if so, read it as the mandatory technical blueprint.
+
+2. **Generate `tasks.md`:**
+   - Break the implementation into atomic tasks (`T01`, `T02`, ...). Each task must be small enough to be coded, tested, and committed within **a single clean context window**.
+   - Write `<activeFeatureDir>/tasks.md` strictly following `.harness/templates/tasks.md` (all checkboxes `- [ ]`).
+
+3. **Initialize Execution Handover:**
+   - Set `"phase": "implementation"` in `.harness/state/active.json`.
+   - Rewrite `.harness/state/progress.md` with:
+     - Active feature path (`<activeFeatureDir>`).
+     - Progress: `0/<Total> tasks completed`.
+     - Immediate next step: `T01 - <Title of T01>`.
+
+4. **Human Checkpoint (Stop):**
+   - Display the list of generated tasks.
+   - Inform the user that the plan is saved on disk and they can safely clear context (`/clear`) and enter **`next`** to start `T01`.
