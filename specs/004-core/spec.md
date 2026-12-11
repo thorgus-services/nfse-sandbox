@@ -42,7 +42,8 @@ assinatura) permanecem declaradas como tais, nunca preenchidas por inferência.
     consultas separados (CQS); estado sobrevive a reinício (recriação suportada).
   - `certs/generate.py` (somente `cryptography`) — gerar CA de teste + certificados de cliente
     e-CNPJ/e-CPF + certificado de servidor, com SAN `otherName` OID `2.16.76.1.3.3`
-    (IA5String = 14 dígitos do CNPJ).
+    carregando o documento do titular (CNPJ 14 dígitos ou CPF 11, codificado em `IA5String`
+    ou `UTF8String`).
   - `certs/inspect.py` (somente `cryptography`) — extrair CNPJ/CPF do `otherName` OID
     `2.16.76.1.3.3` do certificado de cliente (aceita IA5String e UTF8String); ausência = `E1209`.
   - Domain exceptions específicas e contextuais, levantadas no core e **carregando o código
@@ -63,7 +64,8 @@ assinatura) permanecem declaradas como tais, nunca preenchidas por inferência.
 ## 3. Architectural Impact
 - **Target Modules/Files:** `src/nfse_sandbox/core/ports.py`, `core/codec.py`, `core/xsd.py`,
   `core/ids.py`, `core/signature.py`, `core/store.py`, `src/nfse_sandbox/certs/generate.py`,
-  `certs/inspect.py`; testes em `tests/unit/` e `tests/integration/` espelhando `src/`.
+  `certs/inspect.py`, mais os `__init__.py` de `core/` e `certs/`; testes em `tests/unit/` e
+  `tests/integration/` espelhando `src/`.
 - **Contracts & Dependencies:**
   - Fontes normativas (read-only): `docs/notas-implementacao.md`, `docs/baseline.md`,
     `docs/nfse-nacional-simulador.openapi.yaml` (códigos `E####`),
@@ -86,9 +88,10 @@ assinatura) permanecem declaradas como tais, nunca preenchidas por inferência.
       (`1.00`/`1.01`→1.01; `1.02`→1.02; ausente/outro→`E1235`), aplica o patch `TSSerieDPS`
       somente ao pacote 1.01 e nunca altera bytes dos XSDs versionados.
 - [x] `core/ids.py` parseia/constrói chave (`NFS`+50) e Id DPS (`DPS`+42) nos dois leiautes,
-      com leiaute sempre explícito; DV módulo 11 validado contra o vetor real do DANFSe
-      (caso numérico) e casos de borda/lacunas do alfanumérico declarados, não inventados;
-      `E0004`/`E1263`/`E0042` cobertos.
+      com leiaute sempre explícito; DV módulo 11 validado contra um vetor sintético
+      anonimizado derivado do DANFSe real (caso numérico, `resto=2 → dv=9`) — nunca o vetor
+      real nem o placeholder do contrato — e casos de borda/lacunas do alfanumérico
+      declarados, não inventados; `E0004`/`E1263`/`E0042` cobertos.
 - [x] `core/signature.py` assina e verifica enveloped `Reference #Id`, com `E0714` (assinatura
       inválida), `E0717` (DPS sem assinatura, configurável) e `E0718` (assinante ≠ emitente)
       testados e algoritmos configuráveis.
@@ -98,6 +101,8 @@ assinatura) permanecem declaradas como tais, nunca preenchidas por inferência.
 - [x] `certs/generate.py` + `certs/inspect.py` geram CA/e-CNPJ/e-CPF/server e extraem CNPJ/CPF
       do OID `2.16.76.1.3.3` (IA5String/UTF8String), com `E1209` para certificado sem CNPJ/CPF
       (testado com certificados gerados localmente).
-- [x] Nenhum módulo fora da lista acima é criado; nenhuma regra de negócio vive em camada de
-      borda; nenhum dado real de documento fiscal entra no repositório.
+- [x] Nenhum módulo de negócio fora da lista acima é criado (`core/__init__.py` e
+      `certs/__init__.py` são os únicos arquivos adicionais, apenas marcador/reexportação);
+      nenhuma regra de negócio vive em camada de borda; nenhum dado real de documento fiscal
+      entra no repositório.
 - [x] All `pre-commit` and `pre-push` sensors pass with zero errors.
