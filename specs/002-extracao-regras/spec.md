@@ -55,22 +55,22 @@ XSD). Nenhum código de negócio nesta feature.
   nenhuma dependência nova.
 
 ## 4. Global Acceptance Criteria
-- [ ] `docs/notas-implementacao.md` contém inventário de fontes com versão/data de cada material
+- [x] `docs/notas-implementacao.md` contém inventário de fontes com versão/data de cada material
       e mapa de onde vive cada regra (arquivo + página/seção/tipo XSD).
-- [ ] Composição da chave de 50 dígitos documentada com fonte oficial (XSD + Anexo I); algoritmo
+- [x] Composição da chave de 50 dígitos documentada com fonte oficial (XSD + Anexo I); algoritmo
       do DV validado empiricamente contra DANFSe real (pesos 2..9 cíclicos, módulo 11,
       DV=11−resto) com os casos de borda (resto 0/1/10) explicitamente marcados como em aberto.
-- [ ] Hipótese de assinatura RSA-SHA256 registrada como **não confirmada textualmente** em fonte
+- [x] Hipótese de assinatura RSA-SHA256 registrada como **não confirmada textualmente** em fonte
       oficial, com a evidência negativa documentada (varredura exaustiva dos 6 manuais e 5
       planilhas); estrutura XMLDSig confirmada via XSD; exigências E0714/E0717/E0718 documentadas.
-- [ ] Códigos de evento documentados com fonte: `101101` confirmado no XSD 1.01, cancelamento por
+- [x] Códigos de evento documentados com fonte: `101101` confirmado no XSD 1.01, cancelamento por
       substituição = `105102` (Anexo II + XSD), divergência choice (16) × enumeração (5)
       registrada, evento `e907202` removido em 1.01 documentado.
-- [ ] Lacuna do baseline 1.02 documentada (portal mantém 1.01/1.02 em paralelo; nova formação da
+- [x] Lacuna do baseline 1.02 documentada (portal mantém 1.01/1.02 em paralelo; nova formação da
       chave na NT 009 itens 2.1 e 2.17; CNPJ alfanumérico; consequências para XSDs/Contrato
       versionados).
-- [ ] Regras acessórias (formação Ids, E0822/E0823, divergência prefixo ID/NFS) registradas com
+- [x] Regras acessórias (formação Ids, E0822/E0823, divergência prefixo ID/NFS) registradas com
       fonte; divergências manual × XSD × contrato sinalizadas explicitamente.
-- [ ] Nenhum código de negócio adicionado; único artefato novo versionado é
+- [x] Nenhum código de negócio adicionado; único artefato novo versionado é
       `docs/notas-implementacao.md` (+ esta spec/tasks do harness).
-- [ ] All `pre-commit` and `pre-push` sensors pass with zero errors.
+- [x] All `pre-commit` and `pre-push` sensors pass with zero errors.
