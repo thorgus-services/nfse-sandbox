@@ -110,6 +110,22 @@ Consultadas em 2026-12-11 para tentar fechar a lacuna do DV:
   (a) pesos e tratamento de resto do módulo 11; (b) a regra de que, com o CNPJ alfanumérico
   (vigente desde 01/07/2026), cada caractere seria convertido por `ASCII − 48` antes do módulo 11;
   (c) mudança das posições 41–49 (série da DPS + código alfanumérico) em produção.
+- **Segundo material de terceiros (blog, colado em 2026-12-11):** traz duas chaves de exemplo e a
+  mesma estrutura de posições. Avaliação empírica:
+  - `31062001251235800000112230000000173023019580208160` (50 pos.) — o município **3106200 é real**
+    (Anexo Domínio, `anexo_a-...-20251210.xlsx`, aba `TAB.MUN_IBGE` = Belo Horizonte/MG) e
+    amb=1 / tpInscr=2 são válidos, mas o CNPJ embutido `51235800000112` tem **DV de CNPJ inválido**
+    e **nenhuma variante de módulo 11** (pesos 2..9 em três ordens × quatro ajustes, sobre os 49
+    primeiros ou só sobre o Cód.Num.) reproduz o DV `0` do exemplo. Chave bem formada, **fabricada**
+    → não serve de vetor de teste.
+  - `354890612A1B2C3D400015700000000123426070123456789` — tem **49**, não 50 posições (auto-inválida).
+  - O blog contraria o material anterior no escopo do DV: ali "calculado sobre todos os
+    anteriores"; aqui "dígito verificador **do código numérico**". Nenhum dos dois tem fonte oficial.
+  - Corroborações úteis e **confirmadas em fonte oficial**: `Ambiente gerador: 1 = Sistema Próprio
+    do Município, 2 = Sefin Nacional` (Anexo I, `LEIAUTE DPS_NFS-e `!H15) e
+    `Cód.Mun. = município do endereço do emitente` (Anexo I, `RN DPS_NFS-e`!D7).
+  - **Alegação incompatível com o leiaute 1.01 oficial** (ver §7): que a chave passa a conter
+    letras por causa do CNPJ alfanumérico.
 
 ---
 
@@ -197,6 +213,19 @@ Achados do mapeamento (T01) — ainda não consolidados nas seções acima:
   (`tiposEventos`:14); **opcional** (`minOccurs="0"`) em `DPS` (`tiposComplexos`:739) e em
   `pedRegEvento` (`tiposEventos`:72) — consistente com `Contrato:120` (E0717 "Emissor Web envia
   DPS sem assinatura").
+- **Risco de projeto — CNPJ alfanumérico × leiaute 1.01:** os dois materiais de terceiros afirmam
+  que a chave passa a admitir letras (CNPJ alfanumérico, vigente desde 01/07/2026). O pacote
+  oficial que versionamos **proíbe letras em todos esses pontos**: XSD 1.01 `tiposSimples`
+  `TSCNPJ` = `[0-9]{14}` (:357/:364), `TSCPF` = `[0-9]{11}` (:367), `TSIdNFSe` = `NFS[0-9]{50}` (:41),
+  `TSIdDPS` = `DPS[0-9]{42}` (:54), `TSIdEvento` = `EVT[0-9]{59}` (:1530) — e 1.00 é idêntico
+  (`TSCNPJ` :363/:370). Nosso contrato segue o padrão (`^[0-9]{50}$`, `^DPS[0-9]{42}$`).
+  Consequência se a alegação for verdadeira: o XSD/contrato rejeitariam chaves legítimas.
+  **Não implementar nada com base nisso** — confirmar na NT/anexo oficial competente antes de
+  congelar `core/ids.py` (T02/T05) e, se necessário, abrir feature própria para a migração.
+- **Nenhum vetor real de chave de 50 dígitos no corpus local** (revalidado em 2026-12-11): XMLs de
+  NFS-e não existem em `~/Documents`/`~/Downloads`; `~/Downloads/esquemas-xsd-v1.01-20260209.zip`
+  é cópia idêntica do pacote já versionado; as faturas arquivadas (`gvtinv_*`, inclusive dentro de
+  `43442520000167-vivofixa.zip`) trazem `chnfcom` municipal de **47** dígitos, não chave nacional.
 - **Contrato:** exemplos/erros de referência — chave `Contrato:74`
   (`25075072211222333000181000000000000126111234567890`), `idDps` `Contrato:870–871`
   (`^DPS[0-9]{42}$` + formação "'DPS' + município emissor (7) + tipo de inscrição (1) +

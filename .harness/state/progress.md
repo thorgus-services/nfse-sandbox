@@ -2,7 +2,7 @@
 - **Active Feature:** specs/002-extracao-regras
 - **SDD Phase:** Implementation (T01 concluído)
 - **Progress:** 1/5 tasks completed
-- **Last Commit:** docs(regras): inventário de fontes e mapa de seções [T01]
+- **Last Commit:** docs(regras): avaliar fontes de terceiros e risco CNPJ alfanumérico [T01]
 - **Sensor Status:** pre-commit verde (lint, typecheck, pytest unit)
 
 ## Immediate Next Step
@@ -25,10 +25,27 @@
   `~/Documents` nada têm (**não refazer**).
 - **OPÇÃO "NÃO VALIDAR DV" ESTÁ MORTA:** Anexo I `RN DPS_NFS-e`!D7 → **E1263** e !D170
   ("Verificar DV da chave … a ser substituída") → **E0042** exigem validar o DV.
-- **NÃO HÁ VETOR REAL DE DV:** os swaggers oficiais não têm nenhuma chave de 50 dígitos; os únicos
-  exemplos são fixture nosso (`Contrato:74`/`:405`) — decompõe certo, mas nenhuma variante de
-  módulo 11 reproduz DV=0 (placeholder). T02 precisa de fórmula oficial **ou** de chave real;
-  o "cross-check com o contrato" da spec não serve como prova.
+- **MATERIAIS DE TERCEIROS JÁ AVALIADOS (2 pastes do usuário, 2026-12-11) — não usar como vetor:**
+  as chaves de exemplo são fabricadas. `3106200…160`: município 3106200 é real (Anexo A
+  `TAB.MUN_IBGE` = Belo Horizonte/MG), mas o CNPJ embutido `51235800000112` tem DV inválido e
+  **nenhuma variante de módulo 11** (pesos 2..9 em 3 ordens × 4 ajustes, sobre os 49 primeiros ou
+  só sobre o Cód.Num) reproduz o DV=0. A segunda ("CNPJ alfanumérico") tem **49** posições.
+  Os dois blogs ainda se contradizem sobre o escopo do DV ("todos os anteriores" vs.
+  "do código numérico"). Corroborações oficiais: ambGer 1=próprio/2=Sefin (Anexo I !H15),
+  tpInscr 1=CPF/2=CNPJ e município do **emitente** (Anexo I !D7).
+- **NOVO RISCO DE PROJETO (abrir questão antes de congelar `core/ids.py`):** XSD 1.01 proíbe
+  letras em `TSCNPJ` `[0-9]{14}` (:357/:364), `TSIdNFSe` `NFS[0-9]{50}` (:41), `TSIdDPS`
+  `DPS[0-9]{42}` (:54), `TSIdEvento` `EVT[0-9]{59}` (:1530) — igual em 1.00. A alegação de
+  CNPJ alfanumérico na chave (desde 01/07/2026) é **incompatível** com isso. Confirmar na NT
+  oficial antes de implementar; se procedente, é feature própria (contrato/XSD rejeitariam
+  chaves legítimas).
+- **Corpus local esgotado para vetores reais:** nenhum XML de NFS-e Nacional em
+  `~/Documents`/`~/Downloads`; `~/Downloads/esquemas-xsd-v1.01-20260209.zip` = cópia do que já está
+  versionado; faturas `gvtinv_*` (inclusive dentro de `43442520000167-vivofixa.zip`) só têm
+  `chnfcom` municipal de 47 dígitos. Os únicos 50 dígitos locais são nosso próprio fixture
+  (`Contrato:74`/`:405`, DV=0 placeholder). **T02 só avança com fórmula oficial no portal ou chave
+  real emitida** — e o critério da spec "cross-check com chave de exemplo do contrato" precisa ser
+  reescrito, pois não prova o algoritmo. Perguntar ao usuário qual rota.
 - **`docs/notas-implementacao.md` §1.5** registra a fonte de terceiros (validador de chave)
   que o usuário forneceu: corrobora composição e tpInscr, **errada** em "município de incidência"
   (oficial = emitente). Hipóteses dela ainda sem fonte oficial: pesos do módulo 11,
