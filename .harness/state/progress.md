@@ -1,16 +1,40 @@
 # Current State: Implementation — in progress
 - **Active Feature:** `specs/004-core`
 - **SDD Phase:** Implementation (`tasks.md` created)
-- **Progress:** 6/8 tasks completed
-- **Last Commit:** T06 — assinatura e verificação XMLDSig (`core/signature.py`)
+- **Progress:** 7/8 tasks completed
+- **Last Commit:** T07 — persistência SQLite com CQS (`core/store.py`)
 - **Sensor Status:** `uv run task lint/typecheck/test` e pre-commit passando
 
 ## Immediate Next Step
-- `next` — execute `T07 - Persistência SQLite com CQS — core/store.py`
+- `next` — execute `T08 - Teste de boundary de importação (pureza) + verificação final`
 
 ## Critical Context (Do Not Forget)
-- **T06 entregou `core/signature.py` (único módulo com `signxml`, sem import direto de
-  `lxml`):** `assinar(xml, MaterialCertificado, ConfigXmlDsig) -> str` (enveloped,
+- **T07 entregou `core/store.py` (único módulo com `sqlite3`):** `conectar(caminho)` abre
+  em `isolation_level=None` (autocommit) com `PRAGMA foreign_keys = ON`; `criar_esquema(conn)`
+  é `CREATE TABLE IF NOT EXISTS` idempotente. Quatro repositórios implementam os oito ports
+  de `core/ports.py` — `RepositorioNfseSqlite` (`persistir`/`por_chave`/`existe`),
+  `RepositorioDpsSqlite` (`persistir`/`vincular_chave`/`por_id`),
+  `RepositorioEventoSqlite` (`persistir`/`por_nfse`/`por_nsu`) e `SequenciaNsuSqlite`
+  (`proximo_nsu`/`nsu_atual`). Não há classe única porque os ports reutilizam o nome
+  `persistir` com tipos distintos; separar por agregado preserva a checagem estrutural do
+  `ty`.
+  - Reconstrução de `Chave`/`IdDps` usa o `versao` da linha (`1.00`/`1.01`→`V1_01`,
+    `1.02`→`V1_02`), **nunca** a forma da string. A tabela `evento` não guarda versão: a
+    consulta faz `LEFT JOIN nfse` para obter `versao` da NFS-e referenciada (layout correto
+    inclusive para chave 1.02 só numérica). Órfão → `RegistroAusente` (não deveria ocorrer
+    com FK ativa).
+  - `dh_emissao` é persistido como ISO 8601 TEXT e relido com `datetime.fromisoformat`
+    (roundtrip preserva tz). `proximo_nsu` é uma única instrução atômica
+    `INSERT ... ON CONFLICT (inscricao) DO UPDATE SET valor = valor + 1 RETURNING valor`;
+    primeira alocação = 1, `nsu_atual` inexistente = 0, monotônico entre reinícios.
+  - `vincular_chave` de DPS inexistente levanta `RegistroAusente` (LookupError local, sem
+    `E####` — não é erro de contrato). FKs ativas exigem NFS-e persistida antes de vincular
+    DPS ou gravar evento. `persistir` é `INSERT` estrito (duplicata → `sqlite3.IntegrityError`).
+  - Testes: `tests/integration/core/test_store.py` (12 casos) cobrem roundtrip 1.00/1.01/1.02,
+    CQS sem efeito em consulta (`total_changes`), NSU monotônico entre reinícios,
+    idempotência do esquema, recriação após apagar o arquivo e FK/registro ausente.
+- T06 entregou `core/signature.py` (único módulo com `signxml`, sem import direto de
+  `lxml`): `assinar(xml, MaterialCertificado, ConfigXmlDsig) -> str` (enveloped,
   `Reference #Id`) e `verificar(xml, ConfigXmlDsig, aceita_dps_sem_assinatura) -> None`.
   `ConfigXmlDsig` frozen injeta `assinatura_uri`, `digest_uri`, `canonicalizacao_uri`,
   `transforms`, `atributo_id` e `caminho_emitente`; URIs são validadas no `__post_init__`
@@ -51,8 +75,7 @@
   `RegistroNfse(chave, id_dps, versao, xml, dh_emissao)`, `RegistroDps(id_dps, versao, xml,
   chave=None)`, `RegistroEvento(nsu, chave_ref, codigo_evento, xml)` e `RegistroNsu(inscricao,
   valor)`, com `RegistroInvalido` para campo vazio/negativo. `versao` fica `str` (não
-  `Leiaute`) para não perder `1.00`; `dh_emissao` é `datetime`. **T07 implementa esses ports
-  em `core/store.py` (único módulo com `sqlite3`).**
+  `Leiaute`) para não perder `1.00`; `dh_emissao` é `datetime`.
 - T03 entregou `core/codec.py` (stdlib puro): `decodificar(payload) -> str` faz
   base64 (com `validate=True` após remover whitespace) → gzip → UTF-8 → well-formedness +
   varredura de prefixos via `xml.etree.iterparse(events=("start-ns",))`. Exceções com
