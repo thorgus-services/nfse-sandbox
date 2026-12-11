@@ -1,8 +1,8 @@
 # Current State: specs/001-setup — COMPLETE
 - **Active Feature:** specs/001-setup
 - **SDD Phase:** complete (awaiting `retro`)
-- **Progress:** 7/7 tasks completed
-- **Last Commit:** chore(setup): public-repo coherence, PLANO.md local-only [T07]
+- **Progress:** 8/8 tasks completed
+- **Last Commit:** refactor(setup): move official material to docs/official [T08]
 - **Sensor Status:** pre-commit (lint+ty+unit) e pre-push (task check) verdes
 
 ## Immediate Next Step
@@ -14,5 +14,5 @@
 - XSDs copiados byte-idênticos (diff -r ok); patch TSSerieDPS confirmado em tiposSimples_v1.01.xsd:161 (correção só em memória, fase 3).
 - Sensores de integração/XSD dos exemplos serão adicionados nas fases 3–6, quando esses testes existirem (hoje `task check` cobre unit).
 - Esqueleto: apenas `src/nfse_sandbox/__init__.py` + `tests/unit/test_package.py`; `scripts/` e `tests/integration/` vazios (.gitkeep).
-- PITFALL: `core.autocrlf=input` global normalizava CRLF->LF nos blobs dos XSDs oficiais; corrigido com `spec/official/** -text` em `.gitattributes` + `git add --renormalize`. Verificar blobs com `git show :path | cmp - origem`, não só o working tree.
+- PITFALL: `core.autocrlf=input` global normalizava CRLF->LF nos blobs dos XSDs oficiais; corrigido com `docs/official/** -text` em `.gitattributes` + `git add --renormalize`. Verificar blobs com `git show :path | cmp - origem`, não só o working tree.
 - PLANO.md é LOCAL-ONLY (gitignored; removido de todo o histórico git via filter-branch em 2026-12-11, antes do primeiro push). Será convertido em specs ao final da implementação. Docs públicos referenciam specs/, não PLANO.md.
