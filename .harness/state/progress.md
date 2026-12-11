@@ -1,12 +1,12 @@
 # Current State: Implementation — in progress
 - **Active Feature:** `specs/004-core`
 - **SDD Phase:** Implementation (`tasks.md` created)
-- **Progress:** 3/8 tasks completed
-- **Last Commit:** T03 — codec gzip+base64 (`core/codec.py`)
+- **Progress:** 4/8 tasks completed
+- **Last Commit:** T04 — validação XSD dual + patch `TSSerieDPS` (`core/xsd.py`)
 - **Sensor Status:** `uv run task lint/typecheck/test` e pre-commit passando
 
 ## Immediate Next Step
-- `next` — execute `T04 - Validação XSD dual por @versao + patch TSSerieDPS — core/xsd.py`
+- `next` — execute `T05 - Geração e inspeção de certificados — certs/generate.py + certs/inspect.py`
 
 ## Critical Context (Do Not Forget)
 - T01 entregou `core/ids.py` (stdlib puro): `Leiaute` (`V1_01`/`V1_02`), `Chave`
@@ -33,6 +33,18 @@
   `XmlForaDeUtf8` E1229. Whitelist explícita em `_PREFIXOS_SANCIONADOS = {"", "ds"}`:
   namespace padrão e o `ds:` do XMLDSig não disparam E1228. Precedência: UTF-8 → XML
   malformado → prefixo.
+- T04 entregou `core/xsd.py` (único módulo com `lxml`): `carregar_validadores(dir_101,
+  dir_102)` devolve `ValidadoresXml`, que compila esquemas sob demanda por (pacote, raiz) —
+  raízes suportadas `DPS`, `NFSe`, `evento`, `pedRegEvento` — e escolhe o pacote pelo
+  `@versao` (`1.00`/`1.01`→1.01; `1.02`→1.02; ausente/desconhecida/raiz sem schema→`E1235`,
+  assim como documento inválido ou XML malformado). O patch do `TSSerieDPS` é preparado no
+  carregamento via `lxml.etree.Resolver` em memória, **só** no 1.01; XSD divergente →
+  `PatchXsdInesperado` (RuntimeError, sem `E####`). ATENÇÃO: a correção precisa REMOVER as
+  âncoras (`0{0,4}[0-9]{1,5}`), pois a regex XSD já casa o valor inteiro — com `^...$`
+  literais a série continua inválida; o texto de aceitação do T04 foi corrigido por isso.
+  Teste de checksum garante que `docs/official/**` fica byte-idêntico (patch só em memória).
+  `from lxml import etree` exige `# type: ignore` (lxml 6 não publica `py.typed`).
+  Fixtures de teste são DPS sintéticas (CNPJ todo zero) — nunca dado fiscal real.
 - Primeira feature de código: core deve respeitar `.harness/rules/architecture.md` purity table
   (sqlite3 only in store.py; lxml only in xsd.py; signxml only in signature.py; cryptography only
   in certs/), immutable frozen dataclasses (`.harness/rules/domain-model.md`), CQS, and

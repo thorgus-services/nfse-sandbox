@@ -52,16 +52,18 @@
     - Testes unitários para cada código + roundtrip feliz (`gzip`+base64 produz XML UTF-8) e
       caso `ds:` não mascarado.
 
-- [ ] **T04:** Validação XSD dual por `@versao` + patch `TSSerieDPS` — `core/xsd.py`
+- [x] **T04:** Validação XSD dual por `@versao` + patch `TSSerieDPS` — `core/xsd.py`
   - **Files:** `src/nfse_sandbox/core/xsd.py`, `tests/integration/core/test_xsd.py`
   - **Acceptance:**
     - `carregar_validadores(dir_101: Path, dir_102: Path) -> ValidadoresXml` com injeção
       explícita dos dois diretórios (sem path absoluto embutido); `ValidadoresXml.validar(xml)`
       seleciona o pacote por `@versao` do elemento raiz: `1.00`/`1.01`→1.01, `1.02`→1.02,
       ausente/outro→`E1235`.
-    - Patch em memória de `TSSerieDPS` (`^0{0,4}[0-9]{1,5}$`) aplicado **somente** ao pacote
-      1.01 e apenas se o padrão literal defeituoso for encontrado (qualquer divergência falha
-      alto). Nenhum patch ao 1.02.
+    - Patch em memória de `TSSerieDPS` aplicado **somente** ao pacote 1.01: o padrão defeituoso
+      `^0{0,4}\d{1,5}$` (âncoras e `\d` literais na regex XSD) vira `0{0,4}[0-9]{1,5}` — a
+      regex XSD já casa o valor inteiro, então as âncoras precisam sair para o patch surtir
+      efeito. Aplicado apenas se o padrão literal defeituoso for encontrado (qualquer
+      divergência falha alto). Nenhum patch ao 1.02.
     - Testes de integração com `lxml` real e XSDs reais de `docs/official/xsd/`; seleção por
       `@versao` (1.00/1.01/1.02/ausente/outro), documento inválido→`E1235`, patch só no 1.01
       (série sem zeros à esquerda aceita no 1.01, rejeitada no 1.02), e bytes dos XSDs
