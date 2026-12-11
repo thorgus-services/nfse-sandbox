@@ -69,7 +69,7 @@
       (série sem zeros à esquerda aceita no 1.01, rejeitada no 1.02), e bytes dos XSDs
       versionados inalterados após carregamento (conferido por checksum/diff).
 
-- [ ] **T05:** Geração e inspeção de certificados — `certs/generate.py` + `certs/inspect.py`
+- [x] **T05:** Geração e inspeção de certificados — `certs/generate.py` + `certs/inspect.py`
   - **Files:** `src/nfse_sandbox/certs/__init__.py`, `src/nfse_sandbox/certs/generate.py`,
     `src/nfse_sandbox/certs/inspect.py`, `tests/integration/certs/test_certs.py`
   - **Acceptance:**

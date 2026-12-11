@@ -1,12 +1,12 @@
 # Current State: Implementation — in progress
 - **Active Feature:** `specs/004-core`
 - **SDD Phase:** Implementation (`tasks.md` created)
-- **Progress:** 4/8 tasks completed
-- **Last Commit:** T04 — validação XSD dual + patch `TSSerieDPS` (`core/xsd.py`)
+- **Progress:** 5/8 tasks completed
+- **Last Commit:** T05 — geração e inspeção de certificados (`certs/generate.py` + `certs/inspect.py`)
 - **Sensor Status:** `uv run task lint/typecheck/test` e pre-commit passando
 
 ## Immediate Next Step
-- `next` — execute `T05 - Geração e inspeção de certificados — certs/generate.py + certs/inspect.py`
+- `next` — execute `T06 - Assinatura e verificação XMLDSig — core/signature.py`
 
 ## Critical Context (Do Not Forget)
 - T01 entregou `core/ids.py` (stdlib puro): `Leiaute` (`V1_01`/`V1_02`), `Chave`
@@ -45,6 +45,27 @@
   Teste de checksum garante que `docs/official/**` fica byte-idêntico (patch só em memória).
   `from lxml import etree` exige `# type: ignore` (lxml 6 não publica `py.typed`).
   Fixtures de teste são DPS sintéticas (CNPJ todo zero) — nunca dado fiscal real.
+- T05 entregou `certs/` (único pacote com `cryptography`; `__init__.py` reexporta a API):
+  `generate.py` gera CA autoassinada, e-CNPJ/e-CPF de cliente e certificado de servidor,
+  sempre PEM em memória (`MaterialCertificado(certificado_pem, chave_privada_pem)`, bytes),
+  com CN/validade/serial injetados por `ConfiguracaoCertificado`; `DocumentoCertificado`
+  valida tipo+tamanho (CNPJ 14 / CPF 11 dígitos) e codificação. O documento do cliente vai
+  no SAN `otherName` OID `2.16.76.1.3.3` como `IA5String` (0x16) ou `UTF8String` (0x0C)
+  DER. `inspect.py` aceita as duas codificações, deriva `tipo` do tamanho (14→CNPJ,
+  11→CPF) e levanta `CertificadoSemCnpjCpf` com `codigo == "E1209"` quando o OID/documento
+  não existe. Não há caminho que o simulador possa derivar sozinho: validade/cadeia não são
+  verificadas (contrato). Funções de geração têm ≤3 parâmetros (PLR0913): CA recebe
+  `ConfiguracaoCertificado`; cliente recebe também `MaterialCertificado` da CA e
+  `DocumentoCertificado`; servidor recebe dados+CA. Testes em
+  `tests/integration/certs/test_certs.py` usam fixtures module-scoped (RSA-2048) e cobrem
+  CNPJ IA5, CPF UTF8, ausência→E1209, PEM/metadados, assinatura pela CA e EKU de servidor.
+- IMPORTANTE (`.gitignore`): o padrão genérico `certs/` ignorava também
+  `src/nfse_sandbox/certs/` e `tests/integration/certs/`. Foi trocado por `/certs/`
+  (apenas a pasta de saída na raiz, usada pelo README com `--certs-dir certs/`). Não
+  reintroduzir o padrão sem âncora.
+- T06 usará `MaterialCertificado` de `certs/generate.py` e `inspecionar_titular` de
+  `certs/inspect.py` (assinante ≠ emitente → E0718). `core/signature.py` será o único
+  módulo com `signxml`; `ConfigXmlDsig` frozen com URIs/canonicalização/id injetados.
 - Primeira feature de código: core deve respeitar `.harness/rules/architecture.md` purity table
   (sqlite3 only in store.py; lxml only in xsd.py; signxml only in signature.py; cryptography only
   in certs/), immutable frozen dataclasses (`.harness/rules/domain-model.md`), CQS, and
