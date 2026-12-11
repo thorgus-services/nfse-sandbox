@@ -1,12 +1,12 @@
 # Current State: specs/001-setup (Project Setup — PLANO fase 1)
 - **Active Feature:** specs/001-setup
 - **SDD Phase:** executing
-- **Progress:** 2/4 tasks completed
-- **Last Commit:** chore(toolchain): uv project, ruff/ty/pytest/taskipy configs and package skeleton [T02]
-- **Sensor Status:** `uv run task check` verde (ruff + ty + 1 teste smoke); registro nos hooks em T03
+- **Progress:** 3/4 tasks completed
+- **Last Commit:** chore(harness): register pre-commit/pre-push sensors [T03]
+- **Sensor Status:** pre-commit (lint+ty+unit) e pre-push (task check) registrados e verdes
 
 ## Immediate Next Step
-- T03: registrar sensores em `.harness/config.json` e validar os dois estágios.
+- T04: mover swaggers + copiar XSDs 1.00/1.01 para spec/official/ com README de procedência.
 
 ## Critical Context (Do Not Forget)
 - Setup only: nenhum código de negócio nesta fase (pedido explícito do usuário).

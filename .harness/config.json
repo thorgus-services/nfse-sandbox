@@ -1,7 +1,13 @@
 {
   "enforceStateOnCommit": true,
   "sensors": {
-    "pre-commit": [],
-    "pre-push": []
+    "pre-commit": [
+      "uv run task lint",
+      "uv run task typecheck",
+      "uv run pytest tests/unit -q"
+    ],
+    "pre-push": [
+      "uv run task check"
+    ]
   }
 }
