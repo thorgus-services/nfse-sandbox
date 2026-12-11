@@ -1,7 +1,7 @@
 # Architecture
 
 ## Purpose
-Enforce the functional-core / hexagonal boundaries of the simulator: pure business logic in `core/`, framework and I/O at the edges, dependencies flowing strictly inward. The canonical layout is the one approved in `PLANO.md` — do not invent alternative layer structures.
+Enforce the functional-core / hexagonal boundaries of the simulator: pure business logic in `core/`, framework and I/O at the edges, dependencies flowing strictly inward. The canonical layout below is the approved project structure — do not invent alternative layer structures.
 
 ## Canonical layout and module purity
 
@@ -73,4 +73,4 @@ Shell functions (routers, CLI, store wrappers) must be:
 ❌ Service locator or hidden global dependencies
 ❌ Commands returning domain data; queries with side effects
 ❌ Circular dependencies; `utils/` grab-bag packages
-❌ Message-bus/CQRS infrastructure not required by `PLANO.md`
+❌ Message-bus/CQRS infrastructure not required by the approved specs

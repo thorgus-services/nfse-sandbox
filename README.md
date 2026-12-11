@@ -17,7 +17,7 @@ Ao terminar o desenvolvimento do seu serviço consumidor, basta apontar a **URL 
 **certificado** para a API oficial — os prefixos de rota são preservados
 (`/SefinNacional` e `/API/SefinNacional`, `/contribuintes`, `/parametrizacao`).
 
-> 🚧 **Status: em desenvolvimento.** Plano aprovado em [`PLANO.md`](PLANO.md);
+> 🚧 **Status: em desenvolvimento.** A implementação é acompanhada via SDD em [`specs/`](specs/);
 > os comandos abaixo descrevem a interface prevista e serão válidos ao final da implementação.
 
 ## Requisitos
@@ -183,9 +183,8 @@ xmllint --schema spec/official/xsd/1.01/DPS_v1.01.xsd examples/dps/*.xml --noout
 ```
 
 O projeto usa um harness de desenvolvimento determinístico (SDD): regras em
-[`AGENTS.md`](AGENTS.md) + [`.harness/rules/`](.harness/rules/), fases e decisões em
-[`PLANO.md`](PLANO.md), features em `specs/`. Sensores de pre-commit/pre-push rodam
-lint, tipos e testes — nunca os bypassar.
+[`AGENTS.md`](AGENTS.md) + [`.harness/rules/`](.harness/rules/), features e decisões
+em `specs/`. Sensores de pre-commit/pre-push rodam lint, tipos e testes — nunca os bypassar.
 
 ## Licença
 
