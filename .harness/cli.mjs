@@ -50,12 +50,82 @@ function loadActiveState() {
   }
 }
 
-function countTasks(tasksFilePath) {
-  if (!fs.existsSync(tasksFilePath)) return { total: 0, done: 0, pending: 0 };
-  const content = fs.readFileSync(tasksFilePath, 'utf8');
+function countCheckboxes(content) {
   const pending = (content.match(/^- \[ \]/gm) || []).length;
   const done = (content.match(/^- \[x\]/gim) || []).length;
   return { total: pending + done, done, pending };
+}
+
+function countTasks(tasksFilePath) {
+  if (!fs.existsSync(tasksFilePath)) return { total: 0, done: 0, pending: 0 };
+  return countCheckboxes(fs.readFileSync(tasksFilePath, 'utf8'));
+}
+
+function readIndexContent(relPath) {
+  try {
+    return getOutput(`git show ":${relPath}"`);
+  } catch {
+    return null;
+  }
+}
+
+function extractAcceptanceCriteria(specContent) {
+  const lines = specContent.split(/\r?\n/);
+  let inSection = false;
+  const collected = [];
+  for (const line of lines) {
+    if (/^##\s+.*acceptance\s+criteria/i.test(line)) {
+      inSection = true;
+      continue;
+    }
+    if (inSection && /^##\s/.test(line)) {
+      break;
+    }
+    if (inSection) {
+      collected.push(line);
+    }
+  }
+  return collected.join('\n');
+}
+
+function countAcceptanceCriteria(specContent) {
+  return countCheckboxes(extractAcceptanceCriteria(specContent));
+}
+
+function verifyAcceptanceCriteria() {
+  if (!fs.existsSync('specs')) return;
+
+  const featureDirs = fs
+    .readdirSync('specs', { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => `specs/${entry.name}`)
+    .sort();
+
+  const violations = [];
+
+  for (const dir of featureDirs) {
+    const tasksContent = readIndexContent(`${dir}/tasks.md`);
+    const specContent = readIndexContent(`${dir}/spec.md`);
+    if (tasksContent === null || specContent === null) continue;
+
+    const tasks = countCheckboxes(tasksContent);
+    const ac = countAcceptanceCriteria(specContent);
+
+    if (tasks.total > 0 && tasks.pending === 0 && ac.total > 0 && ac.pending > 0) {
+      violations.push(
+        `${dir}: ${tasks.done}/${tasks.total} tasks complete but ${ac.pending} acceptance criteria still unchecked`
+      );
+    }
+  }
+
+  if (violations.length > 0) {
+    console.error('❌ BLOCKED BY HARNESS: Completed feature has unverified acceptance criteria.');
+    for (const violation of violations) {
+      console.error(`   - ${violation}`);
+    }
+    process.exit(1);
+  }
+  console.log('✅ Acceptance criteria synchronized with completed tasks.');
 }
 
 function initHarness() {
@@ -139,6 +209,7 @@ function runChecks(stage) {
 
   if (stage === 'pre-commit' && config.enforceStateOnCommit !== false) {
     verifyState();
+    verifyAcceptanceCriteria();
   }
 
   const commands = config.sensors?.[stage] || [];
