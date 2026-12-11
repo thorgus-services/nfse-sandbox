@@ -13,3 +13,12 @@
 
 ## Testing & Sensors
 - Register sensors only when their targets exist: pytest on an empty dir exits 5 and blocks hooks. Integration/XSD-example sensors enter in phases 3–6; until then pre-push = `uv run task check`.
+
+## Official Source Material
+- XSD packages can reindent files between versions (v1.02 switched `tiposComplexos` spaces→tabs): diff by normalized indentation or per-type content, never raw `diff -u`, which prints the whole file.
+- Official download filenames are inconsistent (Anexo I uses `_`, Anexo II uses `-`). Copy the URL basename verbatim to preserve provenance; do not normalize or rename.
+- A rule may be *named* in multiple official sources yet still lack its algorithm (e.g., "módulo 11" without weights/clamp/alphanumeric mapping). When only the name is given, record it as "named but unspecified" — never infer the rest.
+
+## Domain Rules & Baseline
+- A tiny XSD enumeration is often a field-type restriction, not the domain catalog (5 `codEvento` codes vs the 16-event `choice`). Confirm which element a simpleType binds to before treating it as "the" enumeration.
+- An identifier's shape may not identify its layout version (a 1.02 numeric-only key satisfies the 1.01 regex). Treat layout version as explicit input to parsing, never infer it from the string.

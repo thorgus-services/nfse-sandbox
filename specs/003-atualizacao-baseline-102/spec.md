@@ -15,10 +15,10 @@ v1.01 → v1.02 e fixar **qual versão é o baseline do simulador**, destravando
     `https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/documentacao-atual/esquemas-xsd-v1.02-20261208.zip`,
     com bytes intactos (regra do repo: `docs/official/** -text`; verificação em nível de blob,
     `git show :<path> | cmp - <origem>` — não basta `diff` na árvore de trabalho).
-  - **Baixar os anexos v1.02 para o corpus local** (não são redistribuídos no repositório, como já
-    ocorre com v1.01): `ANEXO_I-SEFIN_ADN-DPS_NFSe-SNNFSe-v1.02` (20261210) e
-    `ANEXO_II-SEFIN_ADN-PEDREGEVT_EVT-SNNFSe-v1.02` (20261208), em
-    `~/Documents/Thorgus/NFSe/docs/AnexosLayout/`.
+  - **Baixar os anexos v1.02** — `ANEXO_I-SEFIN_ADN-DPS_NFSe-SNNFSe-v1.02` (20261210) e
+    `ANEXO_II-SEFIN_ADN-PEDREGEVT_EVT-SNNFSe-v1.02` (20261208) — e **versioná-los** em
+    `docs/official/anexos-layout/1.02/` (decisão de 2026-12-11: o repo passou a distribuir
+    anexos/manuais/notas; antes só redistribuía XSDs e swaggers).
   - **Diff estrutural v1.01 → v1.02** documentado e verificado, no mínimo para: patterns de
     `TSIdNFSe` / `TSIdDPS` / `TSIdEvento` (letras?), `TSCNPJ` / `TSCPF` (numérico → caractere),
     `TSChaveNFSe`, enumeração de `TSCodigoEventoNFSe` (hoje 5 valores em 1.01 contra 16 elementos
@@ -42,7 +42,7 @@ v1.01 → v1.02 e fixar **qual versão é o baseline do simulador**, destravando
 ## 3. Architectural Impact
 - **Target Modules/Files:** `docs/official/xsd/1.02/**` (novo), `docs/official/README.md`,
   `NOTICE`, `docs/notas-implementacao.md` (seções de fontes/baseline), `docs/baseline.md` (novo,
-  ata da decisão). Anexos v1.02 permanecem fora do repositório.
+  ata da decisão). Anexos v1.02 versionados em `docs/official/anexos-layout/1.02/`.
 - **Contracts & Dependencies:** fontes oficiais — `documentacao-atual` (produção em paralelo 1.01 e
   1.02), NT SE/CGNFS-e nº 009 v1.02 (23/10/2026) itens 2.1 (p. 3, CNPJ tipo C) e 2.17 (p. 23, nova
   formação do id). Consumidor direto: `specs/002-extracao-regras` (T02 DV, T03 assinatura,
