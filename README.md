@@ -179,7 +179,7 @@ uv run task test        # pytest (sem slow)
 uv run task check       # lint + typecheck + test
 
 # Validação independente dos exemplos contra os XSDs oficiais
-xmllint --schema spec/official/xsd/1.01/DPS_v1.01.xsd examples/dps/*.xml --noout
+xmllint --schema docs/official/xsd/1.01/DPS_v1.01.xsd examples/dps/*.xml --noout
 ```
 
 O projeto usa um harness de desenvolvimento determinístico (SDD): regras em
@@ -189,7 +189,7 @@ em `specs/`. Sensores de pre-commit/pre-push rodam lint, tipos e testes — nunc
 ## Licença
 
 - **Código próprio** (`src/`, `scripts/`, `tests/`): [MIT](LICENSE).
-- **Material oficial** em `spec/official/` (swaggers e XSDs do gov.br/nfse.gov.br):
+- **Material oficial** em `docs/official/` (swaggers e XSDs do gov.br/nfse.gov.br):
   **excluído da MIT** — ver [NOTICE](NOTICE) para origem e termos.
 - Documentação técnica oficial (manuais, XSDs, swaggers, anexos):
   <https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica>.

@@ -1,4 +1,4 @@
-# Material oficial — spec/official/
+# Material oficial — docs/official/
 
 > ⚠️ Os arquivos deste diretório **NÃO são cobertos pela licença MIT** do repositório
 > (ver [LICENSE](../../LICENSE) e [NOTICE](../../NOTICE)). São material do governo

@@ -4,7 +4,7 @@
 
 ## Architecture & Conventions
 - Example: Never import infrastructure/database clients directly inside domain modules.
-- Official material in `spec/official/` must stay byte-identical: keep `spec/official/** -text` in `.gitattributes` (global `core.autocrlf=input` silently normalizes CRLF in git blobs). Verify with `git show :<path> | cmp - <source>`, not just the working tree.
+- Official material in `docs/official/` must stay byte-identical: keep `docs/official/** -text` in `.gitattributes` (global `core.autocrlf=input` silently normalizes CRLF in git blobs). Verify with `git show :<path> | cmp - <source>`, not just the working tree.
 
 ## Testing & Sensors
 - Example: Isolate external HTTP calls in unit tests so `pre-commit` checks finish within seconds.
