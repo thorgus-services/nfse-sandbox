@@ -89,15 +89,19 @@ A mesma formação de `TSIdNFSe` já existia em `tiposSimples_v1.00.xsd`:48–58
 
 Consultadas em 2026-12-11 para tentar fechar a lacuna do DV:
 
-- **Portal oficial** `gov.br/nfse/pt-br/biblioteca/documentacao-tecnica` e a subpágina `…/rtc`.
-  Confirmações: a **NT SE/CGNFS-e nº 009 é "versão 1.02", datada de 23/10/2026** — o "1.02" é a
-  versão *do documento da nota técnica*, **não** um leiaute/XSD 1.02. O baseline do repositório
-  (`docs/official/xsd/1.01/`) permanece correto; apenas a data da NT no parágrafo de procedência
-  de `docs/official/README.md` ("NT 009, 20/10/2026") diverge do portal (23/10/2026) — conferir na
-  fonte. Obs.: neste portal "RTC" significa **Reforma Tributária do Consumo** (anexos VI–VIII de
-  IBS/CBS), não "Regras de Tecnologia da Comunicação" — a subpágina não contém especificação de
-  assinatura nem de chave. A página também lista `Documentação Atual (Produção)` e
-  `Atualizações e Implantações`, ainda não percorridas.
+- **Portal oficial** `gov.br/nfse/pt-br/biblioteca/documentacao-tecnica` (+ subpáginas `…/rtc`,
+  `…/documentacao-atual`). **Correção de um erro deste doc:** em revisão anterior afirmei aqui que
+  "1.02" seria apenas a versão do documento da NT 009, não um leiaute. **Está errado.** A
+  `…/documentacao-atual` lista, em **operação paralela na produção**, duas versões de cada artefato:
+  `NFSe-ESQUEMAS_XSD-v1.01` (20260209) e **`NFSe-ESQUEMAS_XSD-v1.02` (20261208)**;
+  `ANEXO_I-SEFIN_ADN-DPS_NFSe-SNNFSe-v1.01` (20260209) e **`v1.02` (20261210)**;
+  `ANEXO_II-SEFIN_ADN-PEDREGEVT_EVT-SNNFSe-v1.01` (20260122) e **`v1.02` (20261208)**.
+  Consequência para o repositório em §7.3. Obs.: neste portal "RTC" significa **Reforma Tributária
+  do Consumo** (anexos de IBS/CBS), não "Regras de Tecnologia da Comunicação".
+- **NT SE/CGNFS-e nº 009, Versão 1.02, 23 de outubro de 2026** (PDF oficial, 25 p., 733.215 bytes) —
+  baixada e arquivada em `~/Documents/Thorgus/NFSe/docs/NotasTecnicas/` (local, não versionada).
+  Contém a mudança normativa da chave (§7.3). **Não contém a palavra "módulo" nem
+  "verificador" em nenhuma página**: o texto desta NT não define o cálculo do DV.
 - **Página de ferramenta de terceiros** (validador de chave de acesso que roda no navegador),
   colada pelo usuário em 2026-12-11 a partir de site não oficial. Corroborações **confirmadas
   depois em fonte oficial**:
@@ -204,8 +208,10 @@ Cálculo do DV que reproduz o dígito real:
    módulo 11 e confirma que o documento é íntegro.
    **Casos-limite não decididos por um único crítico:** resto 0 e resto 1 (DV = 0?) e resto 10
    (DV = 1 ou 10→0?). A fórmula crua produz valores não-dígito nesses casos, logo existe um clamp,
-   mas seu valor não é observável com `resto = 2`. Requer a regra escrita na NT ou mais críticos
-   (~1/11 de chance por chave) — anotar em T02, não adivinhar.
+   mas seu valor não é observável com `resto = 2`. **A NT 009 v1.02 não define nada** (zero
+   ocorrências de "módulo"/"verificador" nas 25 páginas); o candidato para a regra escrita é o
+   `ANEXO_I-SEFIN_ADN-DPS_NFSe-SNNFSe-v1.02` (20261210), ainda não baixado — ver §7.3. Até lá,
+   registrar como regra condicionada e não chutar.
 
 Sob o mesmo esquema, as fontes anteriores falham: a chave do blog (esperado `0`, calcula `7`) e o
 fixture do contrato (esperado `0`, calcula `7`). **Ambos são fabricados/placeholders.**
@@ -217,6 +223,46 @@ plausível mas cujo **DV é inválido** (o algoritmo verificado exige `7`, o exe
 Consequência: qualquer teste de fase 3 que use esse exemplo como chave legítima, ou que valide DV,
 falha contra a nossa própria doc de exemplo. Corrigir os exemplos do contrato exige decisão do
 usuário (o contrato é a fonte de verdade do comportamento) — **fora do escopo desta feature**.
+
+### 7.3 Mudança normativa da chave (NT 009 v1.02, item 2.17) — baseline do repo está atrás
+
+**Fonte:** NT SE/CGNFS-e nº 009, Versão 1.02, 23/10/2026, **item 2.17, p. 23**, "Alteração na
+Formação do Identificador ("id") da NFS-e". Transcrição do novo texto normativo:
+
+> "A formação do identificador de 53 posições da NFS-e é:
+> "NFS" + Cód.Mun. (7) + Amb.Ger. (1) + Tipo de Inscrição Federal (1) + Inscrição Federal
+> (14 - CPF completar com 000 à esquerda) + nNFSe (13) + AnoMes Emis. (4) + **Série da DPS (5)** +
+> **Cód. Aleat. (4)** + DV (1)"
+>
+> "…o código aleatório gerado automaticamente pelo sistema emissor da NFS-e, anteriormente composto
+> por 9 (nove) posições numéricas, passa a ser composto por 4 (quatro) posições, **permitida a
+> utilização de caracteres alfanuméricos**."
+
+E no **item 2.1, p. 3** (CNPJ alfanumérico): "Atualização dos campos "CNPJ" para o "TIPO" caractere
+(C) … **Todos os campos CNPJ tiveram seus tipos alterados: de numérico (N) para caractere (C)**."
+
+Portanto, no leiaute 1.02: posições **41–45 = série da DPS** e **46–49 = código aleatório de 4
+posições, alfanumérico**; e a inscrição (10–23) pode conter letras. O objetivo declarado é reduzir
+duplicidade na geração do identificador em migração de ambiente de emissão.
+
+Choque com o que está versionado neste repositório (por isso isto é decisão, não detalhe de redação):
+
+| Artefato | Estado atual | Consequência sob o leiaute 1.02 |
+|---|---|---|
+| `docs/official/xsd/1.01/tiposSimples_v1.01.xsd`:41 | `pattern NFS[0-9]{50}` | **rejeita** chave com letras |
+| idem :364 / :374 | `TSCNPJ [0-9]{14}`, `TSCPF [0-9]{11}` | diverge do tipo C da NT |
+| `Contrato:164` (`^[0-9]{50}$`), `:870`/`:921` (`^DPS[0-9]{42}$`) | só dígitos | o simulador rejeitaria NFS-e legítimas emitidas no layout novo |
+| `Anexo I` local | v1.01 (20260209) | não contém a redação 2.17 |
+
+O crítico real de §7.1 (emissão 02/12/2026) ainda usa o layout antigo (código numérico de 9
+posições) — coerente com a data: o pacote 1.02 é de 08/12/2026 e as versões operam **em paralelo**.
+Ou seja, `core/ids.py` precisará de **dois formatos** de chave, não de um.
+
+Ainda não verificado: se `ANEXO_I-...-v1.02` (20261210) traz a regra do DV (pesos e clamp) — é o
+candidato natural para fechar §7.1, pois a NT 009 em si não a menciona. **Baixar material novo em
+`docs/official/` está explicitamente fora do escopo desta feature** (spec §2, "atualizar
+`docs/official/`"): a atualização do baseline para 1.02 deve virar feature própria, decidida pelo
+usuário.
 
 
 - **DV:** a única frase do material local é "O dígito verificador deve ser calculado segundo o
@@ -268,15 +314,12 @@ usuário (o contrato é a fonte de verdade do comportamento) — **fora do escop
   (`tiposEventos`:14); **opcional** (`minOccurs="0"`) em `DPS` (`tiposComplexos`:739) e em
   `pedRegEvento` (`tiposEventos`:72) — consistente com `Contrato:120` (E0717 "Emissor Web envia
   DPS sem assinatura").
-- **Risco de projeto — CNPJ alfanumérico × leiaute 1.01:** os dois materiais de terceiros afirmam
-  que a chave passa a admitir letras (CNPJ alfanumérico, vigente desde 01/07/2026). O pacote
-  oficial que versionamos **proíbe letras em todos esses pontos**: XSD 1.01 `tiposSimples`
-  `TSCNPJ` = `[0-9]{14}` (:357/:364), `TSCPF` = `[0-9]{11}` (:367), `TSIdNFSe` = `NFS[0-9]{50}` (:41),
-  `TSIdDPS` = `DPS[0-9]{42}` (:54), `TSIdEvento` = `EVT[0-9]{59}` (:1530) — e 1.00 é idêntico
-  (`TSCNPJ` :363/:370). Nosso contrato segue o padrão (`^[0-9]{50}$`, `^DPS[0-9]{42}$`).
-  Consequência se a alegação for verdadeira: o XSD/contrato rejeitariam chaves legítimas.
-  **Não implementar nada com base nisso** — confirmar na NT/anexo oficial competente antes de
-  congelar `core/ids.py` (T02/T05) e, se necessário, abrir feature própria para a migração.
+- **CNPJ alfanumérico × leiaute 1.01 — RESOLVIDO a favor dos materiais de terceiros (§7.3):** o
+  risco que esta seção apontava é real. A NT 009 v1.02, item 2.1 (p. 3), altera **todos os campos
+  CNPJ de numérico (N) para caractere (C)**, e o item 2.17 (p. 23) faz o código aleatório das
+  posições 46–49 admitir caracteres alfanuméricos. O pacote oficial `xsd/1.01` versionado aqui
+  (`TSCNPJ [0-9]{14}`, `TSIdNFSe NFS[0-9]{50}`, `TSIdDPS DPS[0-9]{42}`) **é anterior** à mudança e
+  por isso proíbe letras. Não é erro do XSD: é versão antiga. Decisão de baseline em §7.3.
 - **Nenhum vetor real de chave de 50 dígitos no corpus local** (revalidado em 2026-12-11): XMLs de
   NFS-e não existem em `~/Documents`/`~/Downloads`; `~/Downloads/esquemas-xsd-v1.01-20260209.zip`
   é cópia idêntica do pacote já versionado; as faturas arquivadas (`gvtinv_*`, inclusive dentro de

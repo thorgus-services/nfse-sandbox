@@ -2,7 +2,7 @@
 - **Active Feature:** specs/002-extracao-regras
 - **SDD Phase:** Implementation (T01 concluído)
 - **Progress:** 1/5 tasks completed
-- **Last Commit:** docs(regras): vetor real de DANFSe valida DV e composição [T01]
+- **Last Commit:** docs(regras): NT 009 v1.02 muda formação do id e expõe baseline atrasado [T01]
 - **Sensor Status:** pre-commit verde (lint, typecheck, pytest unit)
 
 ## Immediate Next Step
@@ -26,6 +26,10 @@
   `~/Documents` nada têm (**não refazer**).
 - **OPÇÃO "NÃO VALIDAR DV" ESTÁ MORTA:** Anexo I `RN DPS_NFS-e`!D7 → **E1263** e !D170
   ("Verificar DV da chave … a ser substituída") → **E0042** exigem validar o DV.
+- **Fontes arquivadas localmente (fora do repo, não versionar):** `~/Documents/Thorgus/NFSe/`
+  `docs/NotasTecnicas/nt-009-se-cgnfse-v1-02-20261023.pdf` (25 p., 733.215 bytes) e
+  `vetores/chave-danfse-2026-12-11.md` (crítico real anonimizado no doc). Citar estes caminhos ao
+  precisar dos valores; **nunca** copiá-los para arquivos do repositório.
 - **REGRA DE SIGILO (instrução do usuário, 2026-12-11):** NUNCA escrever no repositório dados de
   crítico real (chave de 50 dígitos, CNPJs, número da NFS-e, municípios/datas do documento). O
   DANFSe é uma nota efetivamente emitida entre empresas reais. Críticos transcritos ficam em
@@ -53,12 +57,14 @@
   Os dois blogs ainda se contradizem sobre o escopo do DV ("todos os anteriores" vs.
   "do código numérico"). Corroborações oficiais: ambGer 1=próprio/2=Sefin (Anexo I !H15),
   tpInscr 1=CPF/2=CNPJ e município do **emitente** (Anexo I !D7).
-- **NOVO RISCO DE PROJETO (abrir questão antes de congelar `core/ids.py`):** XSD 1.01 proíbe
-  letras em `TSCNPJ` `[0-9]{14}` (:357/:364), `TSIdNFSe` `NFS[0-9]{50}` (:41), `TSIdDPS`
-  `DPS[0-9]{42}` (:54), `TSIdEvento` `EVT[0-9]{59}` (:1530) — igual em 1.00. A alegação de
-  CNPJ alfanumérico na chave (desde 01/07/2026) é **incompatível** com isso. Confirmar na NT
-  oficial antes de implementar; se procedente, é feature própria (contrato/XSD rejeitariam
-  chaves legítimas).
+- **RISCO CONFIRMADO (era "hipótese", virou norma — doc §7.3):** NT 009 v1.02 item **2.17, p. 23**
+  muda a formação do id: `… + AnoMes(4) + Série da DPS(5) + Cód. Aleat.(4) + DV(1)`, com o código
+  aleatório **alfanumérico**; item **2.1, p. 3** passa **todos os campos CNPJ de N para C**.
+  Logo o baseline versionado (`xsd/1.01`: `TSCNPJ [0-9]{14}`, `TSIdNFSe NFS[0-9]{50}`,
+  `TSIdDPS DPS[0-9]{42}`) **é anterior** à mudança e rejeitaria chaves legítimas do layout novo —
+  não é bug do XSD, é versão antiga. `core/ids.py` terá de suportar **dois formatos**.
+  O DANFSe real (02/12/2026) ainda é layout antigo (código numérico de 9) — coerente: o pacote
+  1.02 é de 08/12/2026 e as duas versões rodam **em paralelo** em produção.
 - **Corpus local esgotado para vetores reais:** nenhum XML de NFS-e Nacional em
   `~/Documents`/`~/Downloads`; `~/Downloads/esquemas-xsd-v1.01-20260209.zip` = cópia do que já está
   versionado; faturas `gvtinv_*` (inclusive dentro de `43442520000167-vivofixa.zip`) só têm
@@ -69,10 +75,16 @@
   que o usuário forneceu: corrobora composição e tpInscr, **errada** em "município de incidência"
   (oficial = emitente). Hipóteses dela ainda sem fonte oficial: pesos do módulo 11,
   `ASCII − 48` p/ CNPJ alfanumérico (desde 01/07/2026), posições 41–49 mudando em produção.
-- **Portal oficial (11/12/2026):** NT SE/CGNFS-e nº 009 = **documento v1.02, 23/10/2026** → o
-  "1.02" NÃO é leiaute/XSD 1.02; baseline `xsd/1.01/` do repo continua correto. `docs/official/
-  README.md` diz "NT 009, 20/10/2026" — divergência de data a conferir. "RTC" no portal =
-  **Reforma Tributária do Consumo**, não Regras de Tecnologia da Comunicação.
+- **CORREÇÃO DO QUE ESTAVA ERRADO AQUI (11/12/2026):** afirmei que "1.02" era só a versão do
+  documento da NT e não havia leiaute 1.02. **Falso.** `…/documentacao-atual` lista em paralelo na
+  produção: `NFSe-ESQUEMAS_XSD-v1.01` (20260209) e **`-v1.02` (20261208)**; Anexo I v1.01 (20260209)
+  e **v1.02 (20261210)**; Anexo II v1.01 (20260122) e **v1.02 (20261208)**. O baseline do repo está
+  **atrasado**. Ler o NT 009 v1.02 (23/10/2026) antes de confiar em resumos: ele **não** contém as
+  palavras "módulo"/"verificador" — ou seja, a regra do DV não está na NT.
+  "RTC" no portal = **Reforma Tributária do Consumo** (não Regras de Tecnologia da Comunicação).
+- **FORA DO ESCOPO da 002:** baixar `xsd/1.02` + `ANEXO_I/II v1.02` para `docs/official/` é
+  explicitamente out-of-scope na spec (§2: "atualizar docs/official/"). **Perguntar ao usuário**
+  se abrimos feature de atualização de baseline — e é onde pode estar a fórmula do DV que falta.
 - **T03:** hipótese RSA-SHA256 **sem confirmação textual**; evidência atual é estrutural
   (`ds:Signature` obrig. em `tiposComplexos`:9/`tiposEventos`:14; `minOccurs="0"` em :739/:72) +
   catálogo E0714/E0717/E0718. Divergência de prefixo de Id ("NFS" no XSD/manual vs "ID" no
