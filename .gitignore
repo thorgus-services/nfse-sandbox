@@ -13,7 +13,7 @@ build/
 htmlcov/
 
 # Generated test material (PLANO: gitignored)
-certs/
+/certs/
 var/
 
 # Plano local de implementação (será convertido em specs ao final; não versionado)
