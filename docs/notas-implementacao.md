@@ -69,10 +69,12 @@ pedido**") e !I23/I25 (mensagens de rejeição correspondentes).
 
 | Arquivo | O que ancora |
 |---|---|
-| `tiposSimples_v1.01.xsd` | `TSChaveNFSe` (:199), `TSCodigoEventoNFSe` (:1533) |
+| `tiposSimples_v1.01.xsd` | **`TSIdNFSe` (:31–43)** — formação da chave no `<xs:documentation>` + `pattern NFS[0-9]{50}`; **`TSIdDPS` (:44–56)** — `pattern DPS[0-9]{42}`; `TSChaveNFSe` (:199); `TSCodigoEventoNFSe` (:1533) |
 | `tiposComplexos_v1.01.xsd` | `TCNFSe` (:6–11), `TCDPS` (:736–741) — posição de `ds:Signature` |
 | `tiposEventos_v1.01.xsd` | choice de 16 eventos (:130–207), complexTypes `TE…*` (:218+) |
 | `xmldsig-core-schema.xsd` | 318 linhas (vs. 92 no pacote 1.00 — schema completo em 1.01) |
+
+A mesma formação de `TSIdNFSe` já existia em `tiposSimples_v1.00.xsd`:48–58 (estável entre versões).
 
 ### 1.4 Swaggers oficiais (`docs/official/swagger/`) e contrato do simulador
 
@@ -83,14 +85,41 @@ pedido**") e !I23/I25 (mensagens de rejeição correspondentes).
 - `Contrato` (`docs/nfse-nacional-simulador.openapi.yaml`): catálogo `E####` e exemplos —
   âncoras em §7.
 
+### 1.5 Fontes externas consultadas (não oficiais — não citáveis como norma)
+
+Consultadas em 2026-12-11 para tentar fechar a lacuna do DV:
+
+- **Portal oficial** `gov.br/nfse/pt-br/biblioteca/documentacao-tecnica` e a subpágina `…/rtc`.
+  Confirmações: a **NT SE/CGNFS-e nº 009 é "versão 1.02", datada de 23/10/2026** — o "1.02" é a
+  versão *do documento da nota técnica*, **não** um leiaute/XSD 1.02. O baseline do repositório
+  (`docs/official/xsd/1.01/`) permanece correto; apenas a data da NT no parágrafo de procedência
+  de `docs/official/README.md` ("NT 009, 20/10/2026") diverge do portal (23/10/2026) — conferir na
+  fonte. Obs.: neste portal "RTC" significa **Reforma Tributária do Consumo** (anexos VI–VIII de
+  IBS/CBS), não "Regras de Tecnologia da Comunicação" — a subpágina não contém especificação de
+  assinatura nem de chave. A página também lista `Documentação Atual (Produção)` e
+  `Atualizações e Implantações`, ainda não percorridas.
+- **Página de ferramenta de terceiros** (validador de chave de acesso que roda no navegador),
+  colada pelo usuário em 2026-12-11 a partir de site não oficial. Corroborações **confirmadas
+  depois em fonte oficial**:
+  composição em 50 posições e `Tipo de Inscrição: 1 = CPF, 2 = CNPJ`
+  (ver oficial: Anexo I, `RN DPS_NFS-e`!D7 e `LEIAUTE DPS_NFS-e`!I102).
+  **Afirmativa contradita pela fonte oficial:** a página diz que os 7 primeiros dígitos são o
+  município de **incidência** do ISS; o Anexo I, `RN DPS_NFS-e`!D7 diz
+  "**Cód.Mun.Emi. é o código do município do endereço do emitente** da NFS-e". Vale o oficial.
+  Afirmativas ainda **não confirmadas** em fonte oficial (usar só como hipótese):
+  (a) pesos e tratamento de resto do módulo 11; (b) a regra de que, com o CNPJ alfanumérico
+  (vigente desde 01/07/2026), cada caractere seria convertido por `ASCII − 48` antes do módulo 11;
+  (c) mudança das posições 41–49 (série da DPS + código alfanumérico) em produção.
+
 ---
 
 ## 2. Mapa de onde vive cada regra
 
 | Regra | Fonte primária | Fontes de apoio |
 |---|---|---|
-| DV da chave de acesso | Manual decisão adm./judicial, p. 7 (campo `id`) — "módulo 11" | XSD 1.01, `tiposSimples`:199 (`TSChaveNFSe`); Contrato:74 (chave de exemplo) |
-| Composição da chave (50 díg.) | Manual decisão adm./judicial, p. 7 | `manual-contribuintes-...-out2025.pdf`, p. 4 (identificação da DPS); Anexo I, `LEIAUTE DPS_NFS-e `!G112/G114 |
+| **Algoritmo** do DV | **não documentado** — única menção: Manual decisão adm./judicial, p. 7 ("módulo 11") | Anexo I, `RN DPS_NFS-e`!D7 (E1263) e !D170 (E0042) exigem validar; nenhum vetor real disponível (§7) |
+| Composição da chave (50 díg.) | **XSD 1.01, `tiposSimples`:31–43 (`TSIdNFSe`)**; Anexo I, `LEIAUTE DPS_NFS-e `!H5 e `RN DPS_NFS-e`!D7 | Manual decisão adm./judicial, p. 7 (mesma formação); `tiposSimples_v1.00.xsd`:48–58 |
+| Regras que **exigem** validar o DV | Anexo I, `RN DPS_NFS-e`!D7/H7 (**E1263**) e !D170/H170 (**E0042**) | Contrato:164–165 (pattern) |
 | Assinatura XMLDSig | XSD 1.01, `tiposComplexos`:9/:739 e `tiposEventos`:14/:72; `xmldsig-core-schema.xsd` | Swaggers (padrão XMLDSig); Anexo I, `RN_RECEPCAO_DPS`!A2:A9; Contrato:118–122 |
 | Códigos de evento | Anexo II, `TIPO EVENTOS DE NFSe`!A1:M18 | XSD 1.01, `tiposSimples`:1533 e `tiposEventos`:130–207; Contrato:249,321 |
 
@@ -124,12 +153,37 @@ Achados do mapeamento (T01) — ainda não consolidados nas seções acima:
   (6 PDFs, 8 XLSX, XSDs 1.00/1.01 e o zip `nfse-esquemas_xsd-v1-01-20260209.zip`, que contém
   apenas os 20 XSDs), `~/Downloads` (72 PDFs) e busca por nome em `~/Documents`, `~/Desktop`,
   `~/Public`. Único achado de "chave de acesso" fora do padrão: uma DANFE (47 dígitos) e duas
-  faturas `chnfcom` (NFS-e municipal RS). Nenhum descreve o cálculo do DV da chave de 50 dígitos.
-  Lacuna confirmada: T02 exige fonte externa (Portal NFS-e / Manual de Orientação do Contribuinte).
-- **Composição:** 7 (Cód.Mun) + 1 (Amb.Ger) + 1 (Tp.Inscr) + 14 (Inscr) + 13 (nNFSe) + 4 (AnoMes)
-  + 9 (Cód.Num) + 1 (DV) = 50, com prefixo `NFS` totalizando 53 posições (Manual, p. 7) — bate com
-  `Contrato:164–165` (`^[0-9]{50}$`; "Chave de acesso da NFS-e (50 dígitos = Id da NFS-e sem o
-  prefixo 'NFS')", repetido em :259, :313, :551, :924, :986, :1018).
+  Nenhum descreve o cálculo do DV da chave de 50 dígitos.
+  **A lacuna é só do algoritmo, não da composição** (esta tem fonte oficial — ver §1.3/§2).
+- **DV é obrigatório validar, não opcional:** o Anexo I exige verificação do DV como regra de
+  rejeição — `RN DPS_NFS-e`!D7 (identificador da NFS-e ≠ concatenação, inclusive DV) → **E1263**,
+  e `RN DPS_NFS-e`!D170 ("Chave de NFS-e a ser substituída é inválida. 1 - **Verificar DV** da
+  chave … 2 - Verificar a correspondência exata dos campos Cód.Mun./Tipo de Inscrição/Inscrição")
+  → **E0042**. Logo, "o simulador não valida DV" não é opção compatível com a regra oficial.
+- **Não existe vetor real de DV em material algum.** As 50 posições aparecem só como
+  `pattern`; os swaggers oficiais (`docs/official/swagger/*.json`) não contêm **nenhuma** chave de
+  50 dígitos. Os dois únicos exemplos (`Contrato:74` e `:405`) são fixture nosso da fase 1: a
+  decomposição bate com a formação oficial (2507507 / amb 2 / tpInscr 2 / 11222333000181 /
+  nNFSe 0000000000001 / AAMM 2611 / códNum 123456789 / DV 0), mas **nenhuma variante de módulo 11
+  (pesos 2..9 nos dois sentidos, resto cru) produz DV=0** — o dígito foi posto como placeholder.
+  Consequência para T02: o cross-check com o contrato **não serve como prova** do algoritmo; é
+  preciso obter ao menos uma chave real emitida em produção/restrita, ou a fórmula oficial.
+- **Composição (fonte oficial, não mais só o manual):** `"NFS" + Cód.Mun.(7) + Amb.Ger.(1) +
+  Tipo de Inscrição Federal(1) + Inscrição Federal(14) + No.NFS-e(13) + AnoMes Emis.(4) +
+  Cód.Num.(9) + DV(1)` = 53 posições / 50 dígitos — XSD 1.01, `tiposSimples`:31–43 (`TSIdNFSe`,
+  `pattern NFS[0-9]{50}`), Anexo I, `LEIAUTE DPS_NFS-e `!H5 e `RN DPS_NFS-e`!D7; bate com
+  `Contrato:164–165` ("50 dígitos = Id da NFS-e sem o prefixo 'NFS'", repetido em :259, :313,
+  :551, :924, :986, :1018).
+  `Tipo de Inscrição Federal`: **1 = CPF, 2 = CNPJ** (Anexo I, `RN DPS_NFS-e`!D7 e
+  `LEIAUTE DPS_NFS-e `!I102) — o CPF é completado com zeros à esquerda para 14 posições.
+  `Cód.Mun.Emi.` = município do **endereço do emitente** (`RN DPS_NFS-e`!D7), não de incidência.
+  `Cód.Num.`: 9 posições **aleatórias** — Anexo I !H5 diz "gerado automaticamente pelo sistema
+  gerador da NFS-e"; o manual do fluxo de decisão adm./judicial (p. 7) diz "deve ser gerado pelo
+  contribuinte" (faz sentido no *bypass*, onde o contribuinte emite a NFS-e). Registrar a diferença.
+- **Prefixo do identificador — divergência a resolver em T05:** `TSIdNFSe` (XSD :34) e o manual
+  (p. 7) dizem "precedido do literal **'NFS'**"; o Anexo I, `LEIAUTE DPS_NFS-e `!H5 diz "Informar o
+  identificador precedido do literal **'ID'**". Isso afeta direto o `Reference URI="#…"` da
+  assinatura (T03) e a formação de Ids em `core/ids.py`.
 - **Eventos — código de cancelamento por substituição:** `105102`
   (Anexo II, `TIPO EVENTOS DE NFSe`!B3/C3 = "Cancelamento de NFS-e por Substituição" / `1 05 1 02`;
   XSD 1.01, `tiposEventos`:135 `e105102` "Evento de cancelamento por substituição";

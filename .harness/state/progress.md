@@ -15,19 +15,32 @@
 - **CORREÇÃO DE PREMISSA (T01):** os 6 manuais PDF são guias de API de 3–8 páginas, **não**
   descrevem leiaute/algoritmo — delegam tudo aos anexos XLSX. Regras vivem em
   `anexo_i-...-v1-01-20260209.xlsx` e `anexo_ii-...-v1-01-20260122.xlsx` + XSD 1.01 + contrato.
-- **LACUNA BLOQUEANTE PARA T02:** o DV não tem algoritmo documentado em NENHUMA fonte local.
-  Única frase: "O dígito verificador deve ser calculado segundo o algoritmo do módulo 11"
-  (manual decisão adm./judicial, **p. 7**, campo `id`). Sem pesos nem tratamento de resto.
-  Varredura confirmou 0 ocorrências de `verificador`/`peso`/`módulo 11`/`algoritmo` nas 5 planilhas
-  e 0 de `RSA`/`SHA-256`/`XMLDSIG`/`c14n`/`DigestMethod` nos 6 PDFs.
-  **Varredura exaustiva já feita a pedido do usuário (2026-12-11, não refazer):**
-  `~/Documents/Thorgus/NFSe/docs/**` (inclui zip = só 20 XSDs), `~/Downloads` (72 PDFs),
-  e busca por nome em `~/Documents`, `~/Desktop`, `~/Public`. Nada. Detalhe em
-  `docs/notas-implementacao.md` §7.
-  T02 precisa de fonte externa (Portal NFS-e / MOC) — **confirmar com o usuário antes de buscar**;
-  hipótese documentada (módulo 11, pesos 2..9 como NF-e) só entra no doc marcada como não confirmada.
-- **HIPÓTESE RSA-SHA256 NÃO CONFIRMADA** pelos manuais; evidência atual é estrutural
-  (posição de `ds:Signature` no XSD) + catálogo E0714/E0717/E0718 do contrato. T03 documenta isso.
+- **LACUNA REDEFINIDA (T01 + correção 2026-12-11):** a **composição** da chave tem fonte oficial —
+  XSD 1.01 `tiposSimples`:31–43 (`TSIdNFSe`, `pattern NFS[0-9]{50}`), Anexo I `LEIAUTE DPS_NFS-e `!H5
+  e `RN DPS_NFS-e`!D7 (inclui tpInscr **1=CPF / 2=CNPJ** e "Cód.Mun.Emi. = município do endereço do
+  **emitente**"). Falta apenas o **algoritmo do DV**: única menção "módulo 11" (manual decisão
+  adm./judicial, p. 7), sem pesos nem tratamento de resto.
+  Varredura: 0 hits de `verificador`/`peso`/`módulo 11`/`algoritmo` nas 5 planilhas; 0 de
+  `RSA`/`SHA-256`/`XMLDSIG`/`c14n`/`DigestMethod` nos 6 PDFs; `~/Downloads` (72 PDFs) e o resto de
+  `~/Documents` nada têm (**não refazer**).
+- **OPÇÃO "NÃO VALIDAR DV" ESTÁ MORTA:** Anexo I `RN DPS_NFS-e`!D7 → **E1263** e !D170
+  ("Verificar DV da chave … a ser substituída") → **E0042** exigem validar o DV.
+- **NÃO HÁ VETOR REAL DE DV:** os swaggers oficiais não têm nenhuma chave de 50 dígitos; os únicos
+  exemplos são fixture nosso (`Contrato:74`/`:405`) — decompõe certo, mas nenhuma variante de
+  módulo 11 reproduz DV=0 (placeholder). T02 precisa de fórmula oficial **ou** de chave real;
+  o "cross-check com o contrato" da spec não serve como prova.
+- **`docs/notas-implementacao.md` §1.5** registra a fonte de terceiros (validador de chave)
+  que o usuário forneceu: corrobora composição e tpInscr, **errada** em "município de incidência"
+  (oficial = emitente). Hipóteses dela ainda sem fonte oficial: pesos do módulo 11,
+  `ASCII − 48` p/ CNPJ alfanumérico (desde 01/07/2026), posições 41–49 mudando em produção.
+- **Portal oficial (11/12/2026):** NT SE/CGNFS-e nº 009 = **documento v1.02, 23/10/2026** → o
+  "1.02" NÃO é leiaute/XSD 1.02; baseline `xsd/1.01/` do repo continua correto. `docs/official/
+  README.md` diz "NT 009, 20/10/2026" — divergência de data a conferir. "RTC" no portal =
+  **Reforma Tributária do Consumo**, não Regras de Tecnologia da Comunicação.
+- **T03:** hipótese RSA-SHA256 **sem confirmação textual**; evidência atual é estrutural
+  (`ds:Signature` obrig. em `tiposComplexos`:9/`tiposEventos`:14; `minOccurs="0"` em :739/:72) +
+  catálogo E0714/E0717/E0718. Divergência de prefixo de Id ("NFS" no XSD/manual vs "ID" no
+  Anexo I !H5) impacta o `Reference URI` — ver §7 do doc.
 - **T04 já tem resposta parcial:** cancelamento por substituição = **105102** (não 101102) —
   Anexo II `TIPO EVENTOS DE NFSe`!C3 + `tiposEventos_v1.01.xsd`:135. Divergência a resolver:
   choice com 16 eventos vs. enumeração `TSCodigoEventoNFSe` com 5 (`tiposSimples`:1533/:1540–1544).
