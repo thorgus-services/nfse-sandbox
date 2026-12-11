@@ -12,7 +12,7 @@
   - **Files:** `pyproject.toml`, `.python-version`, `uv.lock`, `src/nfse_sandbox/__init__.py`, `tests/unit/test_package.py`
   - **Acceptance:** uv instalado; `uv sync` ok; `uv run task check` verde (ruff + ty + pytest smoke); nenhum módulo de negócio.
 
-- [ ] **T03:** Registrar sensores determinísticos
+- [x] **T03:** Registrar sensores determinísticos
   - **Files:** `.harness/config.json`
   - **Acceptance:** pre-commit = lint + typecheck + unit; pre-push = `task check`; `node .harness/cli.mjs check --stage=pre-commit` e `--stage=pre-push` passam.
 
