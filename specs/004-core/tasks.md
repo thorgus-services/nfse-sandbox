@@ -83,7 +83,7 @@
     - Testes de integração com certificados gerados localmente: CNPJ/CPF extraídos de ambos os
       encodings, ausência→`E1209`.
 
-- [ ] **T06:** Assinatura e verificação XMLDSig — `core/signature.py`
+- [x] **T06:** Assinatura e verificação XMLDSig — `core/signature.py`
   - **Files:** `src/nfse_sandbox/core/signature.py`, `tests/integration/core/test_signature.py`
   - **Acceptance:**
     - `assinar(xml, certificado/chave, ConfigXmlDsig) -> str` (enveloped `Reference #Id`);
