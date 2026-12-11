@@ -8,10 +8,14 @@ Follow these steps in exact order:
    - Read `.harness/state/active.json` to get `activeFeatureDir`. If `null`, inform the user there is no active feature and stop.
    - Read `.harness/state/progress.md`, `<activeFeatureDir>/tasks.md`, and `.harness/lessons.md`.
    - Run `git status` and `git log -n 2` to confirm the working tree is clean and aligned with `progress.md`. If unexpected dirty files exist, stop and report.
+   - Confirm the current branch is the feature branch (not `main`); if on `main`, stop and switch to `<type>/<NNN-slug>` first.
 
 2. **Select Single Task:**
    - Find the first unchecked task (`- [ ]`) in `<activeFeatureDir>/tasks.md`.
-   - If no unchecked tasks remain, inform the user that implementation is complete and instruct them to review the PR and run **`retro`**.
+   - If no unchecked tasks remain:
+     - Push the feature branch: `git push -u origin <branch>`.
+     - Open a Pull Request against `main`: `gh pr create --base main --head <branch> --title "<type>(<slug>): <summary>" --body "<generated description>"`.
+     - Inform the user that implementation is complete and the PR is open for review; run **`retro`** after the PR is merged.
    - Read `<activeFeatureDir>/spec.md` (and `design.md`, if present) plus relevant `.harness/rules/` files scoped strictly to this task.
 
 3. **Implement & Validate Sensors:**

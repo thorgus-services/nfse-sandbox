@@ -53,6 +53,7 @@ Detailed guides — read on demand, only when the task touches the topic:
 
 ## Commit & PR instructions
 - Commit format: `<type>(<scope>): <short description> [<task-id>]` (e.g., `feat(auth): add token validation [T02]`).
+- `main` is a protected branch: never commit or push directly to it. Develop on a feature branch (`git switch -c <type>/<NNN-slug>`) and merge via a Pull Request against `main`.
 - Before opening a Pull Request:
   1. Ensure all checkboxes in `specs/<NNN-slug>/tasks.md` are marked `- [x]`.
   2. Run `node .harness/cli.mjs check --stage=pre-push` and verify zero errors.
