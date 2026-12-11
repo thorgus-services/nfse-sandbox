@@ -6,7 +6,7 @@ toolchain uv + ruff + ty + pytest + taskipy, git + hooks do harness, sensores de
 e material oficial em `spec/official/`. Nenhum código de negócio é implementado nesta fase.
 
 ## 2. Scope
-- **In Scope:** `pyproject.toml` com deps e configs; `.python-version` (3.12); `uv.lock`;
+- **In Scope:** `pyproject.toml` com deps e configs; `.python-version` (3.15, emendado de 3.12 em 2026-12-11); `uv.lock`;
   esqueleto mínimo do pacote (`src/nfse_sandbox/__init__.py`) + teste smoke unitário;
   git init + `node .harness/cli.mjs init`; sensores em `.harness/config.json`;
   mover 5 swaggers para `spec/official/swagger/`; copiar XSDs 1.00/1.01 intactos para
@@ -22,7 +22,7 @@ e material oficial em `spec/official/`. Nenhum código de negócio é implementa
   XSDs/swaggers são material oficial (bytes intactos, excluídos da MIT — ver NOTICE).
 
 ## 4. Global Acceptance Criteria
-- [x] `uv sync` instala o projeto (Python 3.12) e `uv run task check` passa (lint + ty + pytest).
+- [x] `uv sync` instala o projeto (Python 3.15) e `uv run task check` passa (lint + ty + pytest).
 - [x] Hooks do harness ativos (`core.hooksPath=.githooks`) e sensores pre-commit/pre-push verdes.
 - [x] XSDs em `spec/official/xsd/` byte-idênticos à origem; 5 swaggers movidos com `git mv`.
 - [x] Nenhum módulo de negócio criado (apenas `__init__.py` + teste smoke).

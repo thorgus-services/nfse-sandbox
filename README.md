@@ -22,7 +22,7 @@ Ao terminar o desenvolvimento do seu serviço consumidor, basta apontar a **URL 
 
 ## Requisitos
 
-- [uv](https://docs.astral.sh/uv/) (gerencia o Python 3.12 automaticamente)
+- [uv](https://docs.astral.sh/uv/) (gerencia o Python 3.15 automaticamente)
 - Opcional: `xmllint` (validação independente dos XML contra os XSDs oficiais)
 
 ## Quickstart

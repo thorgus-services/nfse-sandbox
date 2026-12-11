@@ -3,7 +3,7 @@ name = "nfse-sandbox"
 version = "0.1.0"
 description = "Simulador NÃO oficial da API da NFS-e Nacional — homologação, sem valor fiscal"
 readme = "README.md"
-requires-python = ">=3.12,<3.13"
+requires-python = ">=3.15,<3.16"
 license = { text = "MIT" }
 authors = [{ name = "Fernando Júnior", email = "contato@fernandojr.dev" }]
 dependencies = [

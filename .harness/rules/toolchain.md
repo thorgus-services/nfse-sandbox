@@ -5,7 +5,7 @@ One deterministic toolchain for every machine and CI: **uv** (deps/run), **ruff*
 
 ## Dependency management — uv
 
-- Python 3.12 pinned via `.python-version`; `uv.lock` committed for deterministic builds.
+- Python 3.15 pinned via `.python-version`; `uv.lock` committed for deterministic builds.
 - `uv add` / `uv add --dev` / `uv sync` / `uv run` — never `pip`, `python -m venv`, or manual installs.
 - Precise version constraints; runtime vs dev dependencies separated (`pytest`, `httpx`, `ruff`, `ty`, `taskipy` are dev).
 
