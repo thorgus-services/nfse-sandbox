@@ -147,189 +147,337 @@ Consultadas em 2026-12-11 para tentar fechar a lacuna do DV:
 
 ## 3. DV da chave de acesso (50 dígitos)
 
-*(a preencher em T02)*
+### 3.1 Composição confirmada (fonte oficial)
+
+**Fontes:** XSD 1.01, `tiposSimples_v1.01.xsd`:31–43 (`TSIdNFSe`, `pattern NFS[0-9]{50}`) —
+estável desde `tiposSimples_v1.00.xsd`:48–58. Anexo I, `LEIAUTE DPS_NFS-e `!H5 e
+`RN DPS_NFS-e`!D7. Manual decisão adm./judicial, p. 7.
+
+Formação de 53 posições (50 dígitos sem o prefixo `NFS`):
+
+| Posições | Campo | Tamanho | Fonte |
+|---|---|---|---|
+| 1–3 | Literal `"NFS"` | 3 | XSD `:34`, manual p. 7 |
+| 1–7 | Cód.Mun. (IBGE do **emitente**) | 7 | `RN DPS_NFS-e`!D7 |
+| 8 | Amb.Ger. (1=Sist.Próprio, 2=Sefin Nacional) | 1 | `LEIAUTE DPS_NFS-e `!H15 |
+| 9 | Tp.Inscr. (1=CPF, 2=CNPJ) | 1 | `RN DPS_NFS-e`!D7, `LEIAUTE`!I102 |
+| 10–23 | Inscrição Federal (CNPJ 14 ou CPF c/ zeros à esq.) | 14 | idem |
+| 24–36 | Nº NFS-e (zero à esquerda até 13) | 13 | idem |
+| 37–40 | AnoMês da **emissão** (não competência) | 4 | validado no crítico real (§7.1) |
+| 41–49 | Cód.Num. (9 posições aleatórias numéricas) | 9 | `LEIAUTE DPS_NFS-e `!H5 |
+| 50 | DV (módulo 11) | 1 | Manual p. 7 |
+
+A inscrição é a do **emitente**, não do tomador. O município é o do **emitente**
+(endereço), não o de incidência do ISS. AnoMês é o da **data de emissão**, não da
+competência — as três confirmações vieram do DANFSe real (§7.1).
+
+### 3.2 Algoritmo do DV (validado empiricamente)
+
+A **única** menção textual em fonte oficial: "O dígito verificador deve ser calculado
+segundo o algoritmo do módulo 11" (Manual decisão adm./judicial, p. 7). **Nenhum**
+documento oficial define pesos, ordem de aplicação nem tratamento de resto.
+
+Validação contra um DANFSe real (produção, 02/12/2026, emissão no leiaute 1.01):
+
+1. Tome os 49 primeiros dígitos (posições 1–49, sem o prefixo `NFS`).
+2. Multiplique cada dígito por pesos **2, 3, 4, 5, 6, 7, 8, 9** aplicados ciclicamente,
+   começando peso 2 no **último** dígito (posição 49) e avançando da direita para a
+   esquerda, reiniciando em 2 depois de 9.
+3. Some os produtos e calcule `resto = soma % 11`.
+4. `DV = 11 − resto`.
+
+No crítico real: `resto = 2` → `DV = 9`, que casa com o dígito 50 impresso no DANFSe.
+A implementação local do módulo 11 foi validada de forma independente conferindo os DVs
+dos CNPJs do emitente e do tomador contra os mesmos documentos.
+
+**Casos de borda em aberto** (um único vetor com `resto = 2` não os decide):
+
+- `resto = 0` → `DV = 0`? (fórmula crua produz 11, inválido como dígito único)
+- `resto = 1` → `DV = 0`? (fórmula crua produz 10)
+- `resto = 10` → `DV = 1`? ou `DV = 0`? (fórmula crua produz 1)
+
+A NT 009 v1.02 (25 p.) **não contém** as palavras "módulo", "verificador" ou "peso"
+— não define o algoritmo. O candidato natural para a regra escrita é o
+`ANEXO_I-SEFIN_ADN-DPS_NFSe-SNNFSe-v1.02` (20261210), não baixado — escopo da feature 003.
+**Até lá, implementar com clamp condicionado e não chutar.**
+
+### 3.3 Obrigatoriedade da validação
+
+Validar o DV **não é opcional** — o Anexo I exige verificação como regra de rejeição:
+
+| Regra | Mensagem | Fonte |
+|---|---|---|
+| Identificador ≠ concatenação (inclusive DV) | **E1263** | `RN DPS_NFS-e`!D7/H7 |
+| Chave substituída inválida (Verificar DV) | **E0042** | `RN DPS_NFS-e`!D170/H170 |
+
+### 3.4 Vetores de teste
+
+- **DANFSe real (§7.1):** vetor verdadeiro, composição e DV conferidos campo a campo.
+  Dados anonimizados por sigilo — valores reais em arquivo local não versionado.
+- **Contrato:74 e :405:** `25075072211222333000181000000000000126111234567890` — composição
+  plausível mas **DV inválido** (algoritmo exige `7`, o exemplo traz `0`). É placeholder da
+  fase 1 — não serve como vetor de teste. Ver §7.2.
+- **Chave de blog (3106200…):** CNPJ embutido com DV inválido e DV de chave que nenhum
+  esquema reproduz. Fabricada — não usar.
+- **Swaggers oficiais:** não contêm nenhuma chave de 50 dígitos — só `pattern`.
 
 ## 4. Algoritmo de assinatura XMLDSig
 
-*(a preencher em T03)*
+### 4.1 Hipótese RSA-SHA256 — sem confirmação textual
+
+A hipótese inicial (RSA-SHA256, C14N, enveloped transform, Reference `#Id`) **não foi
+confirmada nem refutada** por fonte oficial textual. Varredura exaustiva (2026-12-11):
+
+| Fonte | Escopo | Resultado |
+|---|---|---|
+| 6 manuais PDF | Palavras inteiras: `RSA`, `SHA-256`, `SHA256`, `XMLDSIG`, `c14n`, `canonical`, `DigestMethod` | **Zero ocorrências** |
+| 5 planilhas Anexo I/II (v1.01) | Idem + `algoritmo`, `verificador`, `peso`, `módulo 11`, `digest`, `xmldsig` | **Zero ocorrências** |
+| Swaggers oficiais | Seção "Padrão de assinatura" | XMLDSig citado como padrão, mas sem algoritmo concreto (digest/signature method) |
+
+A palavra "assinatura" aparece nas planilhas apenas como regra de correspondência
+autor × certificado, tratando-a como opcional: `RN EVENTO_PED.REG.EVENTO`!D23/D25
+("…deve corresponder ao mesmo CNPJ do certificado digital da assinatura,
+**se informada no pedido**").
+
+### 4.2 Estrutura confirmada via XSD
+
+**Fontes:** XSD 1.01, `tiposComplexos_v1.01.xsd` e `tiposEventos_v1.01.xsd`.
+
+| Documento | `ds:Signature` | Linha XSD |
+|---|---|---|
+| `NFSe` (`TCNFSe`) | **Obrigatório** | `tiposComplexos`:9 |
+| `DPS` (`TCDPS`) | **Opcional** (`minOccurs="0"`) | `tiposComplexos`:739 |
+| `Evento` (`TEvento`) | **Obrigatório** | `tiposEventos`:14 |
+| `pedRegEvento` (`TPedRegEvento`) | **Opcional** (`minOccurs="0"`) | `tiposEventos`:72 |
+
+O `xmldsig-core-schema.xsd` do pacote 1.01 tem 318 linhas (vs. 92 em 1.00 — schema
+completo, não truncado).
+
+### 4.3 Exigências do contrato
+
+**Fonte:** `Contrato:118–122`.
+
+| Código | Condição |
+|---|---|
+| **E0714** | Assinatura do documento não confere |
+| **E0717** | Emissor Web envia DPS sem assinatura → **não é erro** (DPS opcional) |
+| **E0718** | Assinatura obrigatória ausente (NFSe/Evento sem `ds:Signature`) |
+
+### 4.4 Divergência de prefixo do Id (afeta `Reference URI`)
+
+- XSD `tiposSimples`:34 e manual p. 7: identificador precedido do literal **`"NFS"`**
+- Anexo I, `LEIAUTE DPS_NFS-e `!H5: "Informar o identificador precedido do literal **`'ID'`**"
+
+Isso afeta diretamente o `Reference URI="#…"` da assinatura enveloped.
+**Resolução pendente** — a decidir quando `core/signature.py` for implementado.
+
+### 4.5 O que falta para fechar
+
+O algoritmo concreto (digest method, signature method, canonicalization, transforms)
+**não está documentado em nenhum lugar dos materiais 1.01**. As opções para fechar a
+lacuna:
+
+1. **Inspecionar uma NFS-e assinada real** (XML de produção) — revelaria os algoritmos
+   pelos namespaces e elementos `ds:Signature`.
+2. **Convenção de mercado:** NF-e/NFC-e usam RSA-SHA256 + C14N, e o ecossistema NFS-e
+   tende a seguir o mesmo padrão. Mas isso é inferência, não fonte oficial.
+3. **Anexo I v1.02** (20261210) — improvável (as planilhas 1.01 não contêm algoritmos).
+
+**Recomendação para a implementação:** partir da hipótese RSA-SHA256 + C14N +
+enveloped transform + Reference `#Id` (padrão NF-e), mas com switch explícito para
+trocar os algoritmos quando houver evidência. Não codificar os URIs como constantes
+imutáveis.
 
 ## 5. Códigos de evento (cancelamento e substituição)
 
-*(a preencher em T04)*
+### 5.1 Cancelamento simples — `101101` ✓
 
-## 6. Regras acessórias
+**Fonte:** XSD 1.01, `tiposSimples_v1.01.xsd`:1540 (`TSCodigoEventoNFSe`) e
+`tiposEventos_v1.01.xsd`:130 (`e101101` "Evento de cancelamento de NFS-e").
 
-*(a preencher em T05)*
+Confirmado também no contrato: `Contrato:249` e `:321` referenciam `101101`.
 
-## 7. Âncoras já localizadas e lacunas abertas
+### 5.2 Cancelamento por substituição — `105102`
 
-Achados do mapeamento (T01) — ainda não consolidados nas seções acima:
+**Fontes:**
+- Anexo II, `TIPO EVENTOS DE NFSe`!B3/C3: "Cancelamento de NFS-e por Substituição" /
+  código `1 05 1 02`
+- XSD 1.01, `tiposEventos_v1.01.xsd`:135: `e105102` "Evento de cancelamento por
+  substituição"
+- Anexo II, `LEIAUTE EVENTO_PED.REG.EVENTO`!A25:C29: estrutura do evento
 
-### 7.1 Crítico real obtido (DANFSe do validador nacional, 2026-12-11)
+**Não é `101102`** — esse código não aparece em nenhuma fonte oficial.
 
-> **Dados anonimizados de propósito.** A chave real, os CNPJs, o número da NFS-e, o município e as
-> datas deste crítico ficam **fora deste repositório**, em arquivo local não versionado
-> (`~/Documents/Thorgus/NFSe/vetores/chave-danfse-2026-12-11.md`), porque o documento é uma nota
-> fiscal efetivamente emitida entre duas empresas reais. As conclusões abaixo não dependem de
-> publicar esses valores.
+### 5.3 Divergência: choice × enumeração
 
-Crítico único: um DANFSe v2.0 gerado pelo validador nacional para uma **NFS-e Gerada** em produção,
-baixado em 2026-12-11. É o primeiro crítico verdadeiro do projeto: a **composição e o DV passam de
-hipótese a fato verificável**.
+O choice de `tiposEventos_v1.01.xsd`:130–207 declara **16 eventos**.
+A enumeração `TSCodigoEventoNFSe` em `tiposSimples_v1.01.xsd`:1540–1544 aceita
+apenas **5**:
 
-Decomposição conferida **campo a campo contra o que o documento imprime** (valores omitidos):
+| Código | Nome no XSD | Suporte no simulador |
+|---|---|---|
+| `101101` | Cancelamento de NFS-e | Sim |
+| `105102` | Cancelamento por substituição | Sim |
+| `105104` | (evento adicional) | A decidir |
+| `105105` | (evento adicional) | A decidir |
+| `305101` | (evento adicional) | A decidir |
 
-| Posição | O que se confirmou |
+Os 11 eventos do choice que **não** estão na enumeração não serão gerados pelo
+simulador (erro "não suportado"). A lista completa está em `tiposEventos`:130–207.
+
+### 5.4 Mudança 1.00 → 1.01
+
+`e907202` existia em `tiposSimples_v1.00.xsd`:1524 e foi **removido** em 1.01.
+Nenhum material oficial explica a remoção.
+
+### 5.5 Regras de negócio associadas (contrato)
+
+| Código | Regra | Fonte |
+|---|---|---|
+| **E0822** | Cancelamento fora do prazo | `Contrato:293–297` |
+| **E0823** | Valor de cancelamento divergente | `Contrato:293–297` |
+| **E0714** | Assinatura do evento não confere | `Contrato:118–122` |
+
+### 5.6 Fluxo de substituição (contexto comportamental)
+
+O manual `...-out2025.pdf`, p. 4, descreve: o evento de "Cancelamento de NFS-e por
+Substituição" é emitido contra a NFS-e original e vinculado à NFS-e substituta —
+informação relevante para `core/eventos.py` quando for implementar o ciclo de vida.
+
+## 6. Regras acessórias e lacuna do baseline 1.02
+
+### 6.1 Formação dos identificadores
+
+| Id | Formação | Pattern XSD | Fonte |
+|---|---|---|---|
+| `IdNFS-e` | `"NFS"` + 50 dígitos | `NFS[0-9]{50}` | `tiposSimples`:31–43 |
+| `IdDPS` | `"DPS"` + Cód.Mun.(7) + Tp.Inscr.(1) + Inscr.(14) + Série(5) + Nº(15) | `DPS[0-9]{42}` | `tiposSimples`:44–56 |
+| Chave (s/ prefixo) | 50 dígitos | `[0-9]{50}` | `Contrato:164` |
+
+O contrato repete a formação da chave em `:164–165`, `:259`, `:313`, `:551`, `:924`,
+`:986`, `:1018`.
+
+### 6.2 Divergência de prefixo: `ID` vs `NFS`
+
+| Fonte | Prefixo do identificador |
 |---|---|
-| 1–7 Cód.Mun. | igual ao código IBGE do município do **emitente** impresso no DANFSe (e presente em Anexo A, `TAB.MUN_IBGE`) |
-| 8 Amb.Ger. | igual ao "Ambiente Gerador" impresso |
-| 9 Tp.Inscr. | `2`, coerente com emitente pessoa jurídica (CNPJ) |
-| 10–23 Inscrição | igual ao **CNPJ do emitente** (14 posições) — **não** o do tomador |
-| 24–36 nNFSe | igual ao "Número da NFS-e" impresso, completado com zeros à esquerda até 13 |
-| 37–40 AnoMes | ano/ mês da **data de emissão**, **não** da competência (no crítico são meses distintos, o que decide a questão) |
-| 41–49 Cód.Num. | 9 posições aleatórias, sem contraparte impressa |
-| 50 DV | reproduzido pelo cálculo abaixo |
+| XSD `tiposSimples`:34 | `"NFS"` |
+| Manual decisão adm./judicial, p. 7 | `"NFS"` |
+| Anexo I, `LEIAUTE DPS_NFS-e `!H5 | `"ID"` |
 
-Isso decide três dúvidas que os materiais de terceiros deixavam em aberto: a inscrição é a do
-**emitente**; o município é o do **emitente** (o tomador tem município em UF diferente e não
-aparece na chave — o que sepulta a alegação "município de incidência" do primeiro validador); e
-`AnoMes` é de **emissão**, não de competência.
+Essa divergência afeta o `Reference URI="#…"` da assinatura XMLDSig (§4.4) e a
+geração de identificadores em `core/ids.py`. **Recomendação:** seguir o XSD
+(`"NFS"`) como fonte normativa primária; o `"ID"` do Anexo I parece ser genérico
+("Informar o identificador precedido do literal 'ID'") e não um literal concreto.
 
-Cálculo do DV que reproduz o dígito real:
+### 6.3 CNPJ alfanumérico (NT 009 v1.02, item 2.1)
 
-1. Tome os 49 primeiros caracteres.
-2. Multiplique cada dígito por pesos **2, 3, 4, 5, 6, 7, 8, 9** aplicados ciclicamente, começando
-   peso 2 no **último** dígito (posição 49) e avançando da direita para a esquerda, reiniciando em
-   2 depois de 9.
-3. Some os produtos e calcule `resto = soma % 11`. No crítico, `resto = 2`.
-4. `DV = 11 − resto` → **9**, que casa com o dígito 50 do documento.
-   Convenção idêntica à do CNPJ: aplicando o mesmo cálculo às duas inscrições impressas
-   (emitente e tomador), os dígitos verificadores conferem — o que valida a implementação local do
-   módulo 11 e confirma que o documento é íntegro.
-   **Casos-limite não decididos por um único crítico:** resto 0 e resto 1 (DV = 0?) e resto 10
-   (DV = 1 ou 10→0?). A fórmula crua produz valores não-dígito nesses casos, logo existe um clamp,
-   mas seu valor não é observável com `resto = 2`. **A NT 009 v1.02 não define nada** (zero
-   ocorrências de "módulo"/"verificador" nas 25 páginas); o candidato para a regra escrita é o
-   `ANEXO_I-SEFIN_ADN-DPS_NFSe-SNNFSe-v1.02` (20261210), ainda não baixado — ver §7.3. Até lá,
-   registrar como regra condicionada e não chutar.
+**Fonte:** NT SE/CGNFS-e nº 009, Versão 1.02, 23/10/2026, item 2.1, p. 3.
 
-Sob o mesmo esquema, as fontes anteriores falham: a chave do blog (esperado `0`, calcula `7`) e o
-fixture do contrato (esperado `0`, calcula `7`). **Ambos são fabricados/placeholders.**
+> "Atualização dos campos 'CNPJ' para o 'TIPO' caractere (C) … **Todos os campos CNPJ
+> tiveram seus tipos alterados: de numérico (N) para caractere (C).**"
+
+Isso afeta os XSDs versionados: `TSCNPJ [0-9]{14}` (1.01) passa a aceitar letras;
+`TSIdDPS DPS[0-9]{42}` também. O impacto no DV da chave não está documentado —
+não se sabe se a conversão "ASCII − 48" citada em fontes de terceiros é oficial.
+
+### 6.4 Lacuna do baseline 1.02 — mudança na formação da chave
+
+**Fonte:** NT 009 v1.02, **item 2.17, p. 23**, "Alteração na Formação do Identificador
+('id') da NFS-e".
+
+Nova formação de 53 posições:
+
+> `"NFS" + Cód.Mun.(7) + Amb.Ger.(1) + Tipo de Inscrição Federal(1) + Inscrição
+> Federal(14) + nNFSe(13) + AnoMes Emis.(4) + **Série da DPS(5)** + **Cód.
+> Aleat.(4)** + DV(1)`
+
+Mudanças em relação ao leiaute 1.01:
+- Posições 41–45: **Série da DPS** (5 posições — novo campo)
+- Posições 46–49: **Código Aleatório** reduzido de 9 para 4 posições, **alfanumérico**
+  ("permitida a utilização de caracteres alfanuméricos")
+- Total: mantém 50 dígitos após o prefixo
+
+Choque com os artefatos versionados neste repositório:
+
+| Artefato | Estado (1.01) | Consequência sob 1.02 |
+|---|---|---|
+| `tiposSimples_v1.01.xsd`:41 | `pattern NFS[0-9]{50}` | Rejeita chave com letras |
+| idem `:364`/`:374` | `TSCNPJ [0-9]{14}`, `TSCPF [0-9]{11}` | Diverge do tipo C |
+| `Contrato:164` | `^[0-9]{50}$` | Rejeitaria NFS-e legítimas 1.02 |
+| `Anexo I` local | v1.01 (20260209) | Não contém a redação 2.17 |
+
+O portal gov.br mantém **1.01 e 1.02 em paralelo na produção** (verificado em
+2026-12-11). O pacote 1.02 é de 08/12/2026:
+- XSDs: `esquemas-xsd-v1.02-20261208.zip`
+- Anexo I: `anexo_i-...-v1-02-20261210.xlsx`
+- Anexo II: `anexo-ii-...-v1.02-20261208.xlsx`
+
+O DANFSe real de §7.1 (emissão 02/12/2026) ainda usa o layout antigo (código numérico
+de 9 posições) — coerente com a data.
+
+**Consequência para `core/ids.py`:** precisará de **dois formatos** de chave
+(1.01 numérico + 1.02 com série DPS e código alfanumérico), não de um. A atualização
+do baseline é escopo da **feature 003**.
+
+### 6.5 O candidato para fechar o DV
+
+A NT 009 v1.02 **não contém** a regra do DV (zero ocorrências de "módulo" ou
+"verificador" em 25 páginas). O `ANEXO_I-...-v1.02` (20261210) é o candidato natural
+— as planilhas de regras de negócio, não as notas técnicas, são o lugar onde as
+regras de validação vivem. **Baixar e inspecionar esse Anexo I v1.02 é tarefa da
+feature 003.**
+
+## 7. Questões em aberto e notas de verificação
+
+### 7.1 Vetor real de validação (DANFSe)
+
+> **Dados anonimizados de propósito.** A chave real, os CNPJs, o número da NFS-e, o município
+> e as datas deste crítico ficam **fora deste repositório**, em arquivo local não versionado
+> (`~/Documents/Thorgus/NFSe/vetores/chave-danfse-2026-12-11.md`), porque o documento é uma
+> nota fiscal efetivamente emitida entre duas empresas reais.
+
+Um DANFSe v2.0 gerado pelo validador nacional para uma NFS-e Gerada em produção (02/12/2026)
+serviu como vetor de validação do DV (§3.2) e confirmou três pontos que fontes de terceiros
+deixavam em aberto:
+- A inscrição é a do **emitente** (o tomador tem município em UF diferente e não aparece)
+- O município é o do **emitente** (não o de incidência do ISS)
+- `AnoMes` é de **emissão** (não de competência — no crítico são meses distintos)
+
+A emissão é de 02/12/2026, anterior ao pacote 1.02 (08/12/2026), portanto usa o leiaute
+1.01 (código numérico de 9 posições, sem série da DPS).
 
 ### 7.2 Defeito no contrato do simulador
 
-`Contrato:74` e `:405` usam `25075072211222333000181000000000000126111234567890`, cuja composição é
-plausível mas cujo **DV é inválido** (o algoritmo verificado exige `7`, o exemplo traz `0`).
-Consequência: qualquer teste de fase 3 que use esse exemplo como chave legítima, ou que valide DV,
-falha contra a nossa própria doc de exemplo. Corrigir os exemplos do contrato exige decisão do
-usuário (o contrato é a fonte de verdade do comportamento) — **fora do escopo desta feature**.
+`Contrato:74` e `:405` usam `25075072211222333000181000000000000126111234567890`, cuja
+composição é plausível mas cujo **DV é inválido** (o algoritmo verificado exige `7`, o
+exemplo traz `0`). Consequência: qualquer teste que use esse exemplo como chave legítima,
+ou que valide DV, falha contra a nossa própria doc de exemplo. Corrigir os exemplos do
+contrato exige decisão do usuário (o contrato é a fonte de verdade do comportamento) —
+**fora do escopo desta feature**.
 
-### 7.3 Mudança normativa da chave (NT 009 v1.02, item 2.17) — baseline do repo está atrás
+### 7.3 Questões que dependem do baseline 1.02
 
-**Fonte:** NT SE/CGNFS-e nº 009, Versão 1.02, 23/10/2026, **item 2.17, p. 23**, "Alteração na
-Formação do Identificador ("id") da NFS-e". Transcrição do novo texto normativo:
+A atualização para 1.02 (feature 003) deve responder:
 
-> "A formação do identificador de 53 posições da NFS-e é:
-> "NFS" + Cód.Mun. (7) + Amb.Ger. (1) + Tipo de Inscrição Federal (1) + Inscrição Federal
-> (14 - CPF completar com 000 à esquerda) + nNFSe (13) + AnoMes Emis. (4) + **Série da DPS (5)** +
-> **Cód. Aleat. (4)** + DV (1)"
->
-> "…o código aleatório gerado automaticamente pelo sistema emissor da NFS-e, anteriormente composto
-> por 9 (nove) posições numéricas, passa a ser composto por 4 (quatro) posições, **permitida a
-> utilização de caracteres alfanuméricos**."
+1. **DV — casos de borda:** o `ANEXO_I-...-v1.02` (20261210) define pesos e clamp?
+2. **DV — CNPJ alfanumérico:** há regra de conversão de letras para o módulo 11
+   (ex.: `ASCII − 48`)?
+3. **Assinatura:** o Anexo I v1.02 ou o XSD 1.02 especificam algoritmos?
+4. **Eventos:** a enumeração `TSCodigoEventoNFSe` mudou em 1.02?
+5. **Prefixos:** o XSD 1.02 mantém `NFS` ou muda para `ID`?
+6. **Campos CNPJ:** o XSD 1.02 reflete a mudança para tipo C (NT 009 item 2.1)?
 
-E no **item 2.1, p. 3** (CNPJ alfanumérico): "Atualização dos campos "CNPJ" para o "TIPO" caractere
-(C) … **Todos os campos CNPJ tiveram seus tipos alterados: de numérico (N) para caractere (C)**."
+### 7.4 Fontes esgotadas (não refazer)
 
-Portanto, no leiaute 1.02: posições **41–45 = série da DPS** e **46–49 = código aleatório de 4
-posições, alfanumérico**; e a inscrição (10–23) pode conter letras. O objetivo declarado é reduzir
-duplicidade na geração do identificador em migração de ambiente de emissão.
+Varredura exaustiva em 2026-12-11 — estes locais **não** serão revisitados:
 
-Choque com o que está versionado neste repositório (por isso isto é decisão, não detalhe de redação):
+- `~/Documents/Thorgus/NFSe/docs/`: 6 manuais PDF, 8 planilhas XLSX, 20 XSDs (1.00/1.01)
+- `~/Downloads/`: 72 PDFs; chaves de 47 dígitos (municipais), nenhuma de 50
+- Swaggers oficiais: `sefin-nacional.json`, `adn-contribuinte.json`
+- Portal gov.br (documentação atual, RTC, leiautes antigos)
+- NT 009 v1.02 (23/10/2026, 25 p.)
+- Zip `esquemas-xsd-v1.01-20260209.zip` (idêntico ao pacote versionado)
 
-| Artefato | Estado atual | Consequência sob o leiaute 1.02 |
-|---|---|---|
-| `docs/official/xsd/1.01/tiposSimples_v1.01.xsd`:41 | `pattern NFS[0-9]{50}` | **rejeita** chave com letras |
-| idem :364 / :374 | `TSCNPJ [0-9]{14}`, `TSCPF [0-9]{11}` | diverge do tipo C da NT |
-| `Contrato:164` (`^[0-9]{50}$`), `:870`/`:921` (`^DPS[0-9]{42}$`) | só dígitos | o simulador rejeitaria NFS-e legítimas emitidas no layout novo |
-| `Anexo I` local | v1.01 (20260209) | não contém a redação 2.17 |
-
-O crítico real de §7.1 (emissão 02/12/2026) ainda usa o layout antigo (código numérico de 9
-posições) — coerente com a data: o pacote 1.02 é de 08/12/2026 e as versões operam **em paralelo**.
-Ou seja, `core/ids.py` precisará de **dois formatos** de chave, não de um.
-
-Ainda não verificado: se `ANEXO_I-...-v1.02` (20261210) traz a regra do DV (pesos e clamp) — é o
-candidato natural para fechar §7.1, pois a NT 009 em si não a menciona. **Baixar material novo em
-`docs/official/` está explicitamente fora do escopo desta feature** (spec §2, "atualizar
-`docs/official/`"): a atualização do baseline para 1.02 deve virar feature própria, decidida pelo
-usuário.
-
-
-- **DV:** a única frase do material local é "O dígito verificador deve ser calculado segundo o
-  algoritmo do módulo 11" (Manual decisão adm./judicial, p. 7). **Nenhum texto oficial dá os pesos
-  nem o tratamento do resto** — o algoritmo registrado em §7.1 vem de validação empírica, não de
-  documento.
-  **Varredura exaustiva de 2026-12-11 (não refazer):** `~/Documents/Thorgus/NFSe/docs/`
-  (6 PDFs, 8 XLSX, XSDs 1.00/1.01 e o zip `nfse-esquemas_xsd-v1-01-20260209.zip`, que contém
-  apenas os 20 XSDs), `~/Downloads` (72 PDFs) e busca por nome em `~/Documents`, `~/Desktop`,
-  `~/Public`. Único achado de "chave de acesso" fora do padrão: uma DANFE (47 dígitos) e faturas
-  `chnfcom` municipais (47). Nenhum descreve o cálculo do DV da chave de 50 dígitos.
-  **A lacuna é só do algoritmo, não da composição** (esta tem fonte oficial — ver §1.3/§2).
-- **DV é obrigatório validar, não opcional:** o Anexo I exige verificação do DV como regra de
-  rejeição — `RN DPS_NFS-e`!D7 (identificador da NFS-e ≠ concatenação, inclusive DV) → **E1263**,
-  e `RN DPS_NFS-e`!D170 ("Chave de NFS-e a ser substituída é inválida. 1 - **Verificar DV** da
-  chave … 2 - Verificar a correspondência exata dos campos Cód.Mun./Tipo de Inscrição/Inscrição")
-  → **E0042**. Logo, "o simulador não valida DV" não é opção compatível com a regra oficial.
-- **Vetores:** os swaggers oficiais (`docs/official/swagger/*.json`) não contêm **nenhuma** chave de
-  50 dígitos — as 50 posições aparecem só como `pattern`. O único vetor verdadeiro é o DANFSe de
-  §7.1; os exemplos do contrato (`Contrato:74` e `:405`) são fixture da fase 1 com DV placeholder
-  (ver §7.2). Portanto o critério "cross-check com a chave de exemplo do contrato" **não prova** o
-  algoritmo e foi substituído pelo vetor real.
-- **Composição (fonte oficial, não mais só o manual):** `"NFS" + Cód.Mun.(7) + Amb.Ger.(1) +
-  Tipo de Inscrição Federal(1) + Inscrição Federal(14) + No.NFS-e(13) + AnoMes Emis.(4) +
-  Cód.Num.(9) + DV(1)` = 53 posições / 50 dígitos — XSD 1.01, `tiposSimples`:31–43 (`TSIdNFSe`,
-  `pattern NFS[0-9]{50}`), Anexo I, `LEIAUTE DPS_NFS-e `!H5 e `RN DPS_NFS-e`!D7; bate com
-  `Contrato:164–165` ("50 dígitos = Id da NFS-e sem o prefixo 'NFS'", repetido em :259, :313,
-  :551, :924, :986, :1018).
-  `Tipo de Inscrição Federal`: **1 = CPF, 2 = CNPJ** (Anexo I, `RN DPS_NFS-e`!D7 e
-  `LEIAUTE DPS_NFS-e `!I102) — o CPF é completado com zeros à esquerda para 14 posições.
-  `Cód.Mun.Emi.` = município do **endereço do emitente** (`RN DPS_NFS-e`!D7), não de incidência.
-  `Cód.Num.`: 9 posições **aleatórias** — Anexo I !H5 diz "gerado automaticamente pelo sistema
-  gerador da NFS-e"; o manual do fluxo de decisão adm./judicial (p. 7) diz "deve ser gerado pelo
-  contribuinte" (faz sentido no *bypass*, onde o contribuinte emite a NFS-e). Registrar a diferença.
-- **Prefixo do identificador — divergência a resolver em T05:** `TSIdNFSe` (XSD :34) e o manual
-  (p. 7) dizem "precedido do literal **'NFS'**"; o Anexo I, `LEIAUTE DPS_NFS-e `!H5 diz "Informar o
-  identificador precedido do literal **'ID'**". Isso afeta direto o `Reference URI="#…"` da
-  assinatura (T03) e a formação de Ids em `core/ids.py`.
-- **Eventos — código de cancelamento por substituição:** `105102`
-  (Anexo II, `TIPO EVENTOS DE NFSe`!B3/C3 = "Cancelamento de NFS-e por Substituição" / `1 05 1 02`;
-  XSD 1.01, `tiposEventos`:135 `e105102` "Evento de cancelamento por substituição";
-  Anexo II, `LEIAUTE EVENTO_PED.REG.EVENTO`!A25:C29). **Não é `101102`.**
-- **Divergência a resolver em T04:** `e101103` (Solicitação de Análise Fiscal) existe no choice de
-  `tiposEventos_v1.01.xsd`:140 e em `TSCodigoEventoNFSe`? **Não** — a enumeração de
-  `tiposSimples_v1.01.xsd`:1540–1544 traz só `e101101, e105102, e105104, e105105, e305101`.
-  O choice declara 16 eventos; a enumeração aceita 5. Registrar qual governa o simulador.
-- **Divergência 1.00 → 1.01:** `e907202` presente em `tiposSimples_v1.00.xsd`:1524 e ausente em 1.01.
-- **Assinatura — XSD:** obrigatória em `NFSe` (`tiposComplexos`:9) e em `Evento`
-  (`tiposEventos`:14); **opcional** (`minOccurs="0"`) em `DPS` (`tiposComplexos`:739) e em
-  `pedRegEvento` (`tiposEventos`:72) — consistente com `Contrato:120` (E0717 "Emissor Web envia
-  DPS sem assinatura").
-- **CNPJ alfanumérico × leiaute 1.01 — RESOLVIDO a favor dos materiais de terceiros (§7.3):** o
-  risco que esta seção apontava é real. A NT 009 v1.02, item 2.1 (p. 3), altera **todos os campos
-  CNPJ de numérico (N) para caractere (C)**, e o item 2.17 (p. 23) faz o código aleatório das
-  posições 46–49 admitir caracteres alfanuméricos. O pacote oficial `xsd/1.01` versionado aqui
-  (`TSCNPJ [0-9]{14}`, `TSIdNFSe NFS[0-9]{50}`, `TSIdDPS DPS[0-9]{42}`) **é anterior** à mudança e
-  por isso proíbe letras. Não é erro do XSD: é versão antiga. Decisão de baseline em §7.3.
-- **Nenhum vetor real de chave de 50 dígitos no corpus local** (revalidado em 2026-12-11): XMLs de
-  NFS-e não existem em `~/Documents`/`~/Downloads`; `~/Downloads/esquemas-xsd-v1.01-20260209.zip`
-  é cópia idêntica do pacote já versionado; as faturas arquivadas (`gvtinv_*`, inclusive dentro de
-  `43442520000167-vivofixa.zip`) trazem `chnfcom` municipal de **47** dígitos, não chave nacional.
-- **Contrato:** exemplos/erros de referência — chave `Contrato:74`
-  (`25075072211222333000181000000000000126111234567890`), `idDps` `Contrato:870–871`
-  (`^DPS[0-9]{42}$` + formação "'DPS' + município emissor (7) + tipo de inscrição (1) +
-  inscrição federal (14) + série (5) + número (15)"; schema em :921), erros de assinatura
-  `Contrato:118–122` (E0714/E0717/E0718), cancelamento `Contrato:293–297` (E0822 prazo,
-  E0823 valor, E0714), evento `Contrato:249` e `:321` (101101).
-- **Manual p. 4 (`...-out2025.pdf`)** descreve o fluxo de substituição que gera
-  "Evento de Cancelamento de NFS-e por Substituição" vinculado à NFS-e original — contexto
-  comportamental para `core/eventos.py`.
+**Única fonte não inspecionada:** pacote 1.02 completo (XSDs + Anexo I + Anexo II) —
+escopo da feature 003.

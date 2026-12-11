@@ -1,14 +1,14 @@
 # Current State: Atualização de baseline 1.02
 - **Active Feature:** specs/003-atualizacao-baseline-102
 - **SDD Phase:** Specify (spec.md criado, aguardando revisão humana)
-- **Progress:** 0/… tasks (ainda sem tasks.md). Feature anterior `002-extracao-regras` **pausada em 1/5**
-- **Last Commit:** docs(regras): NT 009 v1.02 muda formação do id e expõe baseline atrasado [T01]
+- **Progress:** 0/… tasks (ainda sem tasks.md). Feature anterior `002-extracao-regras` **concluída (5/5)**
+- **Last Commit:** (pending — consolidação da 002)
 - **Sensor Status:** pre-commit verde
 
 ## Immediate Next Step
 - Revisar `specs/003-atualizacao-baseline-102/spec.md` e entrar com **`plan`** (ou `design`, se
-  quisermos modelar antes a decisão de suporte a dois formatos de chave). Ao terminar a 003,
-  `active.json` volta para `specs/002-extracao-regras` e a 002 retoma pela **T02 (DV da chave)**.
+  quisermos modelar antes a decisão de suporte a dois formatos de chave). A 002 está fechada —
+  não há feature pendente para retomar.
 
 ## Critical Context (Do Not Forget)
 - **SIGILO (instrução do usuário, 2026-12-11):** nunca escrever no repositório dados de crítico
