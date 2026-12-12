@@ -1,7 +1,8 @@
 """Testes unitários do catálogo e tradutor único de erros `E####` (errors.py).
 
-Cobrem a tabela `codigo -> (status, shape, contexto)` dos 39 códigos do contrato,
-a tradução contextual Sefin × ADN e o fallback de código fora do catálogo.
+Cobrem a tabela explícita `codigo -> contexto -> (status, shape)` dos 39 códigos do contrato,
+as descrições oficiais (Anexo I/II v1.02 e swagger ADN), a tradução contextual Sefin × ADN,
+o fallback de código/contexto não declarado e os status do contrato que não têm código.
 """
 
 from __future__ import annotations
@@ -19,12 +20,15 @@ import nfse_sandbox
 from nfse_sandbox.errors import (
     CATALOGO,
     CODIGOS_CONTRATO,
+    SEM_CODIGO,
     BaseResposta,
     ContextoErro,
     ErroCatalogado,
     FormaCorpo,
+    MotivoSemCodigo,
     RespostaErro,
     TraducaoErro,
+    resposta_sem_codigo,
     traduzir_erro,
 )
 
@@ -112,6 +116,65 @@ EMISSAO_400 = (
 ADN_400 = ("E2210", "E2243", "E2244", "E2245", "E2246", "E2247", "E999")
 ADN_404 = ("E2220", "E2230", "E2240", "E2241")
 
+# Textos oficiais colhidos das fontes: Anexo I/II v1.02 (coluna da mensagem), Anexo I 1.01
+# para E9996 (ausente em 1.02) e a tabela de erros do swagger ADN.
+TEXTO_OFICIAL = {
+    "E1209": "Certificado de Transmissão sem CNPJ ou CPF.",
+    "E1225": "Falha na decodificação da base 64 da área de dados",
+    "E1226": "Estrutura descompactada mal formada.",
+    "E1228": "Uso de prefixo de namespace não permitido na área de dados descompactada.",
+    "E1229": "XML não está utilizando codificação UTF8.",
+    "E1235": "Falha no esquema XML do DF-e.",
+    "E0714": "Arquivo enviado com erro na assinatura.",
+    "E0717": "A assinatura é obrigatória quando for enviado para o Web Service.",
+    "E0004": (
+        "Conteúdo do identificador informado na DPS difere da concatenação dos campos "
+        "correspondentes."
+    ),
+    "E1263": (
+        "Conteúdo informado no identificador da NFS-e difere da concatenação dos campos "
+        "correspondentes que formam o identificador."
+    ),
+    "E0042": "Chave de NFS-e a ser substituída é inválida.",
+    "E1831": (
+        "O pedido de registro de evento não pode ser validado pois a NFS-e indicada não "
+        "existe no Ambiente de Dados Nacional NFS-e."
+    ),
+    "E0812": (
+        "O CNPJ do autor do pedido de registro de evento não corresponde à base do CNPJ "
+        "informada no certificado digital da assinatura do pedido."
+    ),
+    "E0822": (
+        "O prazo para o cancelamento da NFS-e expirou, conforme parametrização do município "
+        "emissor da NFS-e."
+    ),
+    "E0823": (
+        "Valor da NFS-e a ser cancelada acima do permitido, conforme parametrização do "
+        "município emissor da NFS-e."
+    ),
+    "E9996": (
+        "Nesta versão da aplicação, não é permitida a emissão de NFS-e pelo tomador ou "
+        "intermediário."
+    ),
+    "E2210": "Certificado de transmissão inválido.",
+    "E2245": "Não há procuração da inscrição {0} para a inscrição {1}.",
+    "E999": "Falha não tratada. A descrição traz um identificador para acionamento do suporte.",
+}
+
+# Status que o contrato declara SEM código E#### (texto oficial do swagger Sefin).
+MOTIVOS_SEM_CODIGO = (
+    (MotivoSemCodigo.CHAVE_FORA_DO_PADRAO, 400, ContextoErro.CONSULTA),
+    (MotivoSemCodigo.CERTIFICADO_AUSENTE, 401, ContextoErro.CONSULTA),
+    (MotivoSemCodigo.CONSULTA_NAO_PERMITIDA, 403, ContextoErro.CONSULTA),
+    (MotivoSemCodigo.CHAVE_NAO_ENCONTRADA, 404, ContextoErro.CONSULTA),
+    (MotivoSemCodigo.ID_DPS_INVALIDO, 400, ContextoErro.CONSULTA),
+    (MotivoSemCodigo.DPS_NAO_GERADA, 404, ContextoErro.CONSULTA),
+    (MotivoSemCodigo.DPS_NAO_ENCONTRADO, 404, ContextoErro.CONSULTA),
+    (MotivoSemCodigo.SEM_PERMISSAO_EVENTOS, 401, ContextoErro.EVENTO),
+    (MotivoSemCodigo.EVENTO_NAO_ENCONTRADO, 404, ContextoErro.EVENTO),
+    (MotivoSemCodigo.REGRA_DE_NEGOCIO_EVENTO, 422, ContextoErro.EVENTO),
+)
+
 
 class ErroDeDominio(ValueError):
     """Imita as exceções do core da 004: `codigo` acompanha a mensagem."""
@@ -161,7 +224,7 @@ def test_cada_codigo_tem_descricao_e_fonte_citadas():
         assert entrada.codigo == codigo
         assert entrada.descricao.strip() == entrada.descricao
         assert len(entrada.descricao) > 5, codigo
-        assert entrada.fonte.startswith(("Contrato:", "SwaggerADN:")), (codigo, entrada.fonte)
+        assert entrada.fonte.startswith("Contrato:"), (codigo, entrada.fonte)
         assert entrada.traducoes, codigo
 
 
@@ -195,6 +258,16 @@ def test_entrada_com_status_fora_de_4xx_5xx_e_recusada():
         TraducaoErro(200, FormaCorpo.SEFIN_ERROS)
 
 
+def test_status_nao_declarado_no_contexto_e_recusado_na_tabela():
+    with pytest.raises(ValueError, match="status"):
+        ErroCatalogado(
+            codigo="E0099",
+            descricao="Descrição qualquer do catálogo.",
+            fonte="Contrato:1",
+            traducoes={ContextoErro.EMISSAO: TraducaoErro(404, FormaCorpo.SEFIN_ERROS)},
+        )
+
+
 def test_entrada_sem_descricao_e_recusada():
     with pytest.raises(ValueError, match="descricao"):
         ErroCatalogado("E0099", "  ", "Contrato:1", _TRADUCOES_EMISSAO)
@@ -215,6 +288,30 @@ def test_entrada_sem_contexto_traduzido_e_recusada():
 def test_entrada_com_codigo_fora_do_padrao_e_recusada():
     with pytest.raises(ValueError, match="padrao"):
         ErroCatalogado("X999", "Descrição qualquer do catálogo.", "Contrato:1", {})
+
+
+# ------------------------------------------------------- descrições oficiais e citações
+
+
+@pytest.mark.parametrize("codigo", sorted(TEXTO_OFICIAL))
+def test_descricao_e_o_texto_oficial_da_fonte(codigo: str):
+    assert CATALOGO[codigo].descricao == TEXTO_OFICIAL[codigo]
+
+
+def test_descricoes_sefin_citam_celula_do_anexo():
+    for codigo in CODIGOS_ESPERADOS - {*ADN_400, *ADN_404}:
+        assert "Anexo" in CATALOGO[codigo].fonte, codigo
+
+
+def test_E9996_cita_o_anexo_101_e_registra_a_ausencia_em_102():
+    fonte = CATALOGO["E9996"].fonte
+    assert "1.01" in fonte
+    assert "1.02" in fonte
+
+
+def test_descricoes_adn_citam_o_swagger_oficial():
+    for codigo in (*ADN_400, *ADN_404):
+        assert "SwaggerADN" in CATALOGO[codigo].fonte, codigo
 
 
 # ------------------------------------------------------------------- tradução Sefin
@@ -274,10 +371,22 @@ def test_E0714_e_traduzido_por_contexto_na_emissao_e_no_evento():
     assert CATALOGO["E0714"].traducoes[ContextoErro.EVENTO].forma is FormaCorpo.SEFIN_ERRO
 
 
-def test_codigo_catalogado_em_contexto_nao_declarado_usa_o_status_padrao_do_contexto():
+@pytest.mark.parametrize("codigo", ("E1225", "E1226", "E1228", "E1229", "E1235", "E0717"))
+def test_codigos_de_recepcao_tambem_sao_declarados_no_evento(codigo: str):
+    # Anexo II v1.02 tem a aba RN_RECEP_PED.REG.EVENTO com os mesmos códigos de recepção.
+    assert _traduzir(codigo, ContextoErro.EVENTO).status == 400
+
+
+def test_codigo_catalogado_em_contexto_nao_declarado_vira_erro_interno():
     resposta = _traduzir("E0014", ContextoErro.CONSULTA)
-    assert resposta.status == 400
+    assert resposta.status == 500
     assert resposta.corpo["erro"]["codigo"] == "E0014"
+
+
+def test_E0718_nao_e_declarado_no_evento_e_vira_erro_interno():
+    resposta = _traduzir("E0718", ContextoErro.EVENTO)
+    assert resposta.status == 500
+    assert resposta.corpo["erro"]["codigo"] == "E0718"
 
 
 # ----------------------------------------------------------------------- tradução ADN
@@ -372,6 +481,51 @@ def test_codigo_fora_do_catalogo_no_adn_devolve_E999_com_complemento():
     assert erro["Codigo"] == "E999"
     assert erro["Descricao"] == CATALOGO["E999"].descricao
     assert erro["Complemento"] == "lacuna oficial"
+
+
+# ------------------------------------------------- status do contrato sem código E####
+
+
+def test_tabela_sem_codigo_cobre_todos_os_motivos():
+    assert set(SEM_CODIGO) == set(MotivoSemCodigo)
+
+
+@pytest.mark.parametrize(("motivo", "status", "contexto"), MOTIVOS_SEM_CODIGO)
+def test_status_sem_codigo_usa_texto_oficial_e_nao_forja_codigo(
+    motivo: MotivoSemCodigo, status: int, contexto: ContextoErro
+):
+    resposta = resposta_sem_codigo(None, motivo, _base(contexto))
+    assert resposta.status == status == SEM_CODIGO[motivo].status
+    mensagem = resposta.corpo["erro"]
+    assert mensagem["descricao"] == SEM_CODIGO[motivo].descricao
+    assert "codigo" not in mensagem
+    assert mensagem["complemento"] == ""
+    assert resposta.corpo["tipoAmbiente"] == 2
+    assert SEM_CODIGO[motivo].fonte.startswith("SwaggerSefin:")
+
+
+def test_sem_codigo_traz_o_detalhe_do_core_no_complemento():
+    resposta = resposta_sem_codigo(
+        ErroDeDominio("E0014", "chave inexistente"),
+        MotivoSemCodigo.CHAVE_NAO_ENCONTRADA,
+        _base(ContextoErro.CONSULTA),
+    )
+    assert resposta.corpo["erro"]["complemento"] == "chave inexistente"
+    assert "codigo" not in resposta.corpo["erro"]
+
+
+def test_sem_codigo_com_status_nao_declarado_no_contexto_e_recusado():
+    with pytest.raises(ValueError, match="status"):
+        resposta_sem_codigo(
+            None, MotivoSemCodigo.REGRA_DE_NEGOCIO_EVENTO, _base(ContextoErro.EMISSAO)
+        )
+
+
+def test_sem_codigo_no_adn_e_recusado():
+    with pytest.raises(ValueError, match="ADN"):
+        resposta_sem_codigo(
+            None, MotivoSemCodigo.CHAVE_NAO_ENCONTRADA, _base(ContextoErro.ADN)
+        )
 
 
 # --------------------------------------------------------------------- imutabilidade
