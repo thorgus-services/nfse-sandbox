@@ -1,27 +1,33 @@
 # Current State
 - **Active Feature:** `specs/005-api` — Camada de API do Simulador
 - **SDD Phase:** `implementation`
-- **Progress:** 16/16 tasks completed (T01–T16) — implementação encerrada, **PR #9 aberto**
-- **Last Commit:** T16 — boundary de importação revalidado e verificação final:
-  `tests/unit/core/test_import_boundary.py` (estendido), `tests/unit/api/test_import_boundary.py`
-  (novo) e `pyproject.toml` (`--import-mode=importlib`).
+- **Progress:** 17/17 tasks completed (T01–T17) — riscos do PR #9 fechados
+- **Last Commit:** T17 — fechamento dos riscos conhecidos do PR #9: ator de consultas no
+  `--no-mtls`, descrições residuais do contrato e `ruff format` no repositório inteiro.
 
 ## Immediate Next Step
-Todos os 16 tasks estão `- [x]` e os 11 critérios globais do `spec.md` foram marcados.
+Todos os 17 tasks estão `- [x]` e os 11 critérios globais do `spec.md` foram marcados.
 A feature está completa e o PR está aberto para revisão:
 
 1. **PR #9** — https://github.com/thorgus-services/nfse-sandbox/pull/9 (`feat/005-api` → `main`).
 2. Após o merge, rodar **`retro`** para destilar lições e resetar o estado ativo.
 
-## Style Chore (após T16, antes do merge)
-- `uv run ruff format` aplicado aos **9 arquivos da feature 005** que o `ruff format --check`
-  sinalizava (`app.py`, `errors.py`, `core/rules.py`, `core/store.py`, `core/ids.py`,
-  `tests/integration/test_app.py`, `tests/unit/api/test_import_boundary.py`,
-  `tests/unit/core/test_import_boundary.py`, `tests/unit/test_errors.py`). Mudança puramente
-  cosmética (linha final, re-wrapping); **sem alteração de comportamento** — lint, typecheck e
-  967 testes seguem verdes. Os 6 arquivos pré-existentes da 004 (`signature.py`, `xsd.py`,
-  `__init__.py`×2, `tests/integration/core/test_signature.py`, `tests/unit/test_package.py`)
-  permanecem fora do escopo deste PR.
+## Style Chore (T17, antes do merge)
+- `uv run ruff format` aplicado ao repositório inteiro: os 6 arquivos pré-existentes da 004
+  (`signature.py`, `xsd.py`, `__init__.py`×2, `tests/integration/core/test_signature.py`,
+  `tests/unit/test_package.py`) foram incluídos, e `ruff format --check src tests` agora passa
+  sem pendências. Mudança puramente cosmética, sem alteração de comportamento.
+
+## Changes in This Cycle (T17 — riscos conhecidos)
+- **`api/deps.py` + `app.py`:** `AtorDaDps` ganhou o fallback `emissor: Ator | None`; no
+  `--no-mtls` o composition root passa o titular de `emitente.crt`, então consultas GET/HEAD e a
+  distribuição ADN deixam de responder 401/403 por falta de ator.
+- **`tests/unit/api/test_deps.py` e `tests/integration/test_app.py`:** cobrem o fallback (com e
+  sem payload), o GET de NFS-e, o HEAD de DPS e a distribuição por NSU no modo de desenvolvimento.
+- **`docs/nfse-nacional-simulador.openapi.yaml`:** `E1235` e os schemas `DPS/pedRegEvento`
+  passam a citar 1.01 **ou** 1.02 conforme `@versao`; `NFSe/evento` deixam claro que a geração é
+  1.01 (sem prometer emissão 1.02).
+- **`specs/005-api/spec.md` + `design.md`:** §1.8 documenta o fallback das consultas sem corpo.
 
 ## Changes in This Cycle (T16 — boundary + verificação final)
 - **`tests/unit/core/test_import_boundary.py`:** `_MODULOS_API` fecha a whitelist de `api/`

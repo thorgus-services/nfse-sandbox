@@ -114,7 +114,7 @@ paths:
       - codigo: E1229
         quando: XML não está em UTF-8.
       - codigo: E1235
-        quando: XML inválido contra o XSD (DPS_v1.01, pacote NT 009).
+        quando: XML inválido contra o XSD do pacote selecionado por @versao (1.01 ou 1.02).
       - codigo: E0714
         quando: Assinatura XML inválida (integridade, Reference, digest).
       - codigo: E0717
@@ -902,7 +902,7 @@ components:
         dpsXmlGZipB64:
           type: string
           format: byte
-          description: DPS (elemento DPS, schema DPS_v1.01). XML compactado em gzip e codificado em base64 (base64Binary).
+          description: DPS (elemento DPS, schema DPS_v1.01 ou DPS_v1.02 conforme @versao). XML compactado em gzip e codificado em base64 (base64Binary).
     NFSePostResponseSucesso:
       type: object
       required:
@@ -934,7 +934,7 @@ components:
         nfseXmlGZipB64:
           type: string
           format: byte
-          description: NFS-e gerada (schema NFSe_v1.01). XML compactado em gzip e codificado em base64 (base64Binary).
+          description: NFS-e gerada (schema NFSe_v1.01; o simulador emite no leiaute 1.01, herdado da DPS). XML compactado em gzip e codificado em base64 (base64Binary).
         alertas:
           type: array
           items:
@@ -1055,8 +1055,7 @@ components:
         pedidoRegistroEventoXmlGZipB64:
           type: string
           format: byte
-          description: Pedido de registro de evento (elemento pedRegEvento, schema pedRegEvento_v1.01). XML compactado em
-            gzip e codificado em base64 (base64Binary).
+          description: Pedido de registro de evento (elemento pedRegEvento, schema pedRegEvento_v1.01 ou pedRegEvento_v1.02 conforme @versao). XML compactado em gzip e codificado em base64 (base64Binary).
     EventosPostResponseSucesso:
       type: object
       required:
@@ -1081,7 +1080,7 @@ components:
         eventoXmlGZipB64:
           type: string
           format: byte
-          description: Evento gerado (elemento evento, schema evento_v1.01). XML compactado em gzip e codificado em base64
+          description: Evento gerado (schema evento_v1.01; o simulador gera eventos no leiaute 1.01, herdado do pedido). XML compactado em gzip e codificado em base64
             (base64Binary).
     TipoAmbiente:
       type: string

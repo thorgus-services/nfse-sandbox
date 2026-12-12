@@ -207,3 +207,16 @@
     - `uv run task lint` (ruff `PLR0913`/`PLR0915`), `uv run task typecheck` (`ty`),
       `uv run task test` limpos; `node .harness/cli.mjs check --stage=pre-commit` zero erros.
     - Nenhuma regra de negócio em rota/serviço, dados reais de documento fiscal ausentes.
+
+- [x] **T17:** Fechamento dos riscos conhecidos do PR #9
+  - **Files:** `src/nfse_sandbox/api/deps.py`, `src/nfse_sandbox/app.py`,
+    `tests/unit/api/test_deps.py`, `tests/integration/test_app.py`,
+    `docs/nfse-nacional-simulador.openapi.yaml`
+  - **Acceptance:**
+    - `--no-mtls` resolve consultas sem corpo pelo titular de `emitente.crt` (emissor
+      configurado), sem tocar nas regras de autorização do core; GET NFS-e, HEAD DPS e
+      distribuição ADN cobertos por teste de integração.
+    - Descrições residuais do contrato (`E1235`, schemas `*_v1.01`) alinhadas a `@versao` e ao
+      leiaute efetivamente emitido (1.01), sem prometer emissão 1.02.
+    - `uv run ruff format --check src tests` limpo no repositório inteiro (dívida da 004
+      incluída); lint, typecheck e suíte completa verdes.

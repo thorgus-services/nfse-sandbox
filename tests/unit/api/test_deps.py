@@ -275,6 +275,26 @@ def test_ator_da_dps_em_rota_sem_corpo_nao_identifica(
     assert capturado.value.codigo == codigo
 
 
+def test_ator_da_dps_sem_corpo_usa_o_emissor_configurado() -> None:
+    emissor = Ator(CNPJ)
+    ator = deps.AtorDaDps(_TitularFake(CPF), emissor).ator(
+        deps.CredencialDeTransmissao(ContextoErro.CONSULTA)
+    )
+    assert ator is emissor
+
+
+def test_ator_da_dps_com_corpo_ignora_o_emissor_configurado() -> None:
+    ator = deps.AtorDaDps(_TitularFake(CPF), Ator(CNPJ)).ator(
+        deps.CredencialDeTransmissao(ContextoErro.EMISSAO, payload=PAYLOAD)
+    )
+    assert ator == Ator(CPF)
+
+
+def test_ator_da_dps_valida_o_emissor_configurado() -> None:
+    with pytest.raises(TypeError, match="emissor"):
+        deps.AtorDaDps(_TitularFake(CNPJ), cast("Any", "não é Ator"))
+
+
 def test_ator_da_dps_nao_remapeia_erro_do_core() -> None:
     def titular(_payload: str) -> str:
         raise _RejeicaoDoCore("Falha na decodificação da base 64 da área de dados")

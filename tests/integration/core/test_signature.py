@@ -28,9 +28,7 @@ pytestmark = pytest.mark.integration
 _NAMESPACE = "http://www.sped.fazenda.gov.br/nfse"
 _URI_ENVELOPED = "http://www.w3.org/2000/09/xmldsig#enveloped-signature"
 _URI_C14N11 = CanonicalizationMethod.CANONICAL_XML_1_1.value
-_URI_C14N_EXCLUSIVE = (
-    CanonicalizationMethod.EXCLUSIVE_XML_CANONICALIZATION_1_0.value
-)
+_URI_C14N_EXCLUSIVE = CanonicalizationMethod.EXCLUSIVE_XML_CANONICALIZATION_1_0.value
 _URI_RSA_SHA256 = SignatureMethod.RSA_SHA256.value
 _URI_RSA_SHA512 = SignatureMethod.RSA_SHA512.value
 _URI_SHA256 = DigestAlgorithm.SHA256.value

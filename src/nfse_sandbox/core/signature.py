@@ -72,9 +72,7 @@ class AssinanteDivergente(ValueError):
     def __init__(self, assinante: str, emitente: str) -> None:
         self.assinante = assinante
         self.emitente = emitente
-        super().__init__(
-            f"Assinante {assinante!r} difere do emitente {emitente!r}"
-        )
+        super().__init__(f"Assinante {assinante!r} difere do emitente {emitente!r}")
 
 
 @dataclass(frozen=True)
@@ -91,7 +89,9 @@ class ConfigXmlDsig:
     def __post_init__(self) -> None:
         _validar_uri(self.assinatura_uri, SignatureMethod, "assinatura")
         _validar_uri(self.digest_uri, DigestAlgorithm, "digest")
-        _validar_uri(self.canonicalizacao_uri, CanonicalizationMethod, "canonicalização")
+        _validar_uri(
+            self.canonicalizacao_uri, CanonicalizationMethod, "canonicalização"
+        )
         if not self.transforms or not all(self.transforms):
             raise ValueError("transforms deve listar ao menos um URI")
         if not self.atributo_id.strip():
@@ -120,9 +120,7 @@ def assinar(xml: str, material: MaterialCertificado, config: ConfigXmlDsig) -> s
     return _serializar(assinado)
 
 
-def verificar(
-    xml: str, config: ConfigXmlDsig, aceita_dps_sem_assinatura: bool
-) -> None:
+def verificar(xml: str, config: ConfigXmlDsig, aceita_dps_sem_assinatura: bool) -> None:
     """Verifica a assinatura e o assinante; levanta ``E0714``/``E0717``/``E0718``."""
     arvore = _arvore(xml)
     assinatura = arvore.find(f".//{{{_NAMESPACE_XMLDSIG}}}Signature")
@@ -174,7 +172,9 @@ def _certificado_embutido(assinatura: std.Element) -> bytes:
     try:
         der = base64.b64decode("".join(elemento.text.split()), validate=True)
     except ValueError as erro:
-        raise AssinaturaInvalida("certificado do assinante em base64 inválido") from erro
+        raise AssinaturaInvalida(
+            "certificado do assinante em base64 inválido"
+        ) from erro
     return (
         b"-----BEGIN CERTIFICATE-----\n"
         + base64.b64encode(der)
@@ -182,9 +182,7 @@ def _certificado_embutido(assinatura: std.Element) -> bytes:
     )
 
 
-def _validar_assinatura(
-    xml: str, certificado: bytes, config: ConfigXmlDsig
-) -> None:
+def _validar_assinatura(xml: str, certificado: bytes, config: ConfigXmlDsig) -> None:
     configuracao = SignatureConfiguration(
         signature_methods=frozenset({SignatureMethod(config.assinatura_uri)}),
         digest_algorithms=frozenset({DigestAlgorithm(config.digest_uri)}),
