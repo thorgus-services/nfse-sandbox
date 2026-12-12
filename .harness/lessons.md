@@ -6,6 +6,8 @@
 - Official material in `docs/official/` must stay byte-identical: keep `docs/official/** -text` in `.gitattributes` (global `core.autocrlf=input` silently normalizes CRLF in git blobs). Verify with `git show :<path> | cmp - <source>`, not just the working tree.
 - `PLANO.md` is local-only (gitignored, stripped from history): never commit or push it; public docs reference `specs/`. It dissolves into specs at the end of implementation.
 - No `QWEN.md`/`CLAUDE.md` aliases at root: agents read `AGENTS.md` natively; `cli.mjs init` must not recreate them.
+- Embed signed XML by copying the original text (minus the `<?xml …?>` declaration), never by re-serializing with `xml.etree`: reparsing changes prefixes/attribute order and breaks the client's `ds:Signature`.
+- In `api/models.py`, a pydantic field named like a module-level `Literal` alias shadows it in the class namespace and crashes at import; annotate with a private alias (`_EventoAdn = TipoEvento`) while keeping the contract casing on the field.
 
 ## Git & Workflow
 - `main` on `origin` is protected (direct push rejected). Never commit or push to `main`: create the feature branch `<type>/<NNN-slug>` at `spec` time and open a Pull Request against `main` once all feature tasks are verified.
@@ -17,10 +19,17 @@
 - Register sensors only when their targets exist: pytest on an empty dir exits 5 and blocks hooks. Integration/XSD-example sensors enter in phases 3–6; until then pre-push = `uv run task check`.
 - Simulator-contract examples are not test vectors: the 50-digit `chave` in the OpenAPI is well-formed but carries a placeholder (invalid) DV. Derive test vectors from a real exported document (DANFSe) or from the official rule — never from inline contract examples.
 - signxml still checks certificate `notBefore`/`notAfter` even when `x509_cert=PEM` skips chain validation: generate long-lived test certs (e.g. 2020–2100) so signature tests pass regardless of the clock.
+- `check --stage=pre-commit` reads the **staged index**: `git add` `tasks.md`, `progress.md` and the checked ACs in `spec.md` before running it, or it reports stale state.
+- pytest 9 aborts collection when two test files share a basename in different directories; keep `--import-mode=importlib` in `addopts` for such layouts.
+- The import-boundary test compares the exact importer set (`_EXCLUSIVOS`): a new module importing FastAPI/pydantic/sqlite3/lxml/signxml/cryptography outside the table fails by design — update it only together with the architecture decision.
+- `ruff check` green ≠ `ruff format` clean (there is no format gate): format touched files and verify with `ruff format --check`; a repo-wide sweep belongs in its own `chore:` commit.
 
 ## Library Integrations
 - signxml enveloped signing without importing `lxml`: parse with `XMLSignatureProcessor().get_root(xml)` (preserves the default namespace) and serialize via `elemento.getroottree().write(BytesIO)`; do not use the private `_tostring`.
 - PEM/base64 blobs pulled out of signed XML (e.g. `ds:X509Certificate`) carry line breaks: strip whitespace before `base64.b64decode(..., validate=True)`.
+- FastAPI sync handlers run in Starlette's threadpool: SQLite connections opened at startup need `check_same_thread=False` (`store.conectar(..., mesma_thread=False)`).
+- uvicorn 0.56 does not publish the mTLS client cert in the ASGI scope; a custom `H11Protocol` must add `scope["client_cert"]` (see `tls.py`), or every mTLS call answers `E1209`/`E2210` despite a successful handshake.
+- FastAPI path params arrive as `str`; pydantic `Literal[int]` compares by value and does not coerce, so numeric path params need an `int` annotation or an explicit validator.
 
 ## Official Source Material
 - XSD packages can reindent files between versions (v1.02 switched `tiposComplexos` spaces→tabs): diff by normalized indentation or per-type content, never raw `diff -u`, which prints the whole file.
@@ -31,3 +40,6 @@
 - A tiny XSD enumeration is often a field-type restriction, not the domain catalog (5 `codEvento` codes vs the 16-event `choice`). Confirm which element a simpleType binds to before treating it as "the" enumeration.
 - An identifier's shape may not identify its layout version (a 1.02 numeric-only key satisfies the 1.01 regex). Treat layout version as explicit input to parsing, never infer it from the string.
 - Persist the layout version as `str`, not the `Leiaute` enum, to preserve the literal `1.00`; reconstruct value objects from the persisted version column, never from the shape of the stored string.
+- The OpenAPI `E####` catalogue covers only some operations: statuses the contract declares without a code must use `MotivoSemCodigo` with the official text — never forge an `E####`.
+- Identity strategies that infer the actor from the payload need a fallback for bodyless routes (e.g. the configured emitter in `--no-mtls`), or GET/HEAD always answers 401/403.
+- A layout that is validated but not generated (1.02) must be rejected explicitly with a descriptive 400 and no forged code, and contract descriptions must state the generated layout (1.01).
