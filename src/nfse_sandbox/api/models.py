@@ -230,6 +230,23 @@ class MensagemProcessamentoAdn(_Contrato):
     Complemento: str | None = None
 
 
+# ---------------------------------------------------------- entrada (ADN, parâmetros de query)
+
+
+class ConsultaDistribuicaoNSU(_Contrato):
+    """Os três query params de `distribuir_dfe_por_nsu` (Contrato:429–457).
+
+    O `NSU` é parâmetro de caminho e fica fora do modelo. Agrupar os outros três é o que
+    mantém o handler dentro do limite de argumentos do ruff (`PLR0913`); o FastAPI publica
+    cada campo como um query param próprio no OpenAPI. `lote=false` é "apenas um documento"
+    (Contrato:455); `cnpjConsulta` e `cpfConsulta` juntos são `E2244`.
+    """
+
+    cnpjConsulta: str | None = None
+    cpfConsulta: str | None = None
+    lote: bool = True
+
+
 class DistribuicaoNSU(_Contrato):
     """`DistribuicaoNSU` (Contrato:1143) — uma linha de `LoteDFe`."""
 
