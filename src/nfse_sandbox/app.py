@@ -15,6 +15,8 @@ Decisões que só existem nesta camada:
   o mesmo par que o README usa como cliente mTLS;
 - **``check_same_thread=False``** na conexão: os handlers síncronos do FastAPI rodam no threadpool
   do Starlette, não no thread do startup (nota do T12);
+- **``--no-mtls``** infere o ator do payload nos comandos e usa o titular de ``emitente.crt``
+  nas consultas sem corpo — o modo de desenvolvimento também lê o que emitiu;
 - **tradução global de ``RequestValidationError``**: o 422 cru do FastAPI não é corpo do contrato;
   o handler monta o shape da família da rota (Sefin/ADN/parametrização) via ``errors.py``.
 
@@ -42,6 +44,7 @@ from fastapi.responses import JSONResponse
 from nfse_sandbox.api import adn, parametrizacao, sefin
 from nfse_sandbox.api.deps import AtorDaDps, AtorDoCertificado, EstrategiaDeAtor
 from nfse_sandbox.certs.generate import MaterialCertificado
+from nfse_sandbox.certs.inspect import inspecionar_titular
 from nfse_sandbox.config import ConfiguracaoInvalida, Settings
 from nfse_sandbox.core import codec, rules, store
 from nfse_sandbox.core.eventos import construir_evento, construir_pedido_substituicao
@@ -248,8 +251,11 @@ def _titular_do_payload(payload: str) -> str:
     return rules.fatos_da_dps(xml).documento_emitente
 
 
-def _estrategia(settings: Settings) -> EstrategiaDeAtor:
-    return AtorDoCertificado() if settings.modo_mtls else AtorDaDps(_titular_do_payload)
+def _estrategia(settings: Settings, material: MaterialCertificado) -> EstrategiaDeAtor:
+    if settings.modo_mtls:
+        return AtorDoCertificado()
+    emissor = rules.Ator(inspecionar_titular(material.certificado_pem).documento)
+    return AtorDaDps(_titular_do_payload, emissor)
 
 
 # ------------------------------------------------------------------------- adaptadores core
@@ -358,7 +364,7 @@ def _adaptadores(settings: Settings, conexao: Any, catalogo: _Catalogo) -> _Adap
         respostas=_respostas(settings, validadores, material),
         regras=_regras(catalogo.parametrizacoes),
         operacao=_operacao(settings, catalogo),
-        estrategia=_estrategia(settings),
+        estrategia=_estrategia(settings, material),
         nfse=store.RepositorioNfseSqlite(conexao),
         dps=store.RepositorioDpsSqlite(conexao),
         evento=store.RepositorioEventoSqlite(conexao),

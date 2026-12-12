@@ -142,8 +142,10 @@
   certificado é a presença de CNPJ/CPF no `otherName` OID `2.16.76.1.3.3`
   (`certs/inspect.inspecionar_titular`); validade/cadeia são ignoradas. `api/deps.py` lê o peer
   cert do escopo ASGI e injeta o ator (`titular.documento`) nos handlers.
-- **`--no-mtls`:** usa HTTP e infere o ator da própria DPS (emitente). O composition root escolhe
-  a estratégia de ator: `AtorDoCertificado` (mTLS) ou `AtorDaDps` (`--no-mtls`).
+- **`--no-mtls`:** usa HTTP e infere o ator da própria DPS (emitente). Consultas sem corpo não
+  transportam documento, então usam o titular de `emitente.crt` (o emissor configurado no
+  simulador). O composition root escolhe a estratégia de ator: `AtorDoCertificado` (mTLS) ou
+  `AtorDaDps` (`--no-mtls`).
 - **Trade-off:** `OPTIONAL` trai o propósito de mTLS "obrigatório", mas é o que o contrato pede
   (sem handshake; erro de domínio), e destrava o teste e2e sem CA real. A distinção "sem cert" ×
   "cert sem OID" no ADN é tratado como certificado inválido → `E2210` (a família oficial é

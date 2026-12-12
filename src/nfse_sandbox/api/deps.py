@@ -11,6 +11,8 @@ escolha entre elas é do composition root (T15), nunca deste módulo:
   é decisão de borda, jamais falha de handshake (§1.8).
 - :class:`AtorDaDps` (``--no-mtls``): sem certificado, o ator é o titular do documento que a
   própria rota transporta — o emitente da DPS na emissão, o autor do ``pedRegEvento`` no evento.
+  Como consultas não têm corpo, elas caem no **emissor configurado no simulador** (o titular de
+  ``emitente.crt``), para que o modo de desenvolvimento também consiga ler o que emitiu.
 
 Quando não há ator utilizável, o **código** depende da família da rota (§1.8: ``E1209`` é
 exclusivo da Sefin e a família do ADN é ``E2210``–``E2214``, que cobre o certificado ausente
@@ -126,28 +128,37 @@ class AtorDoCertificado:
 
 @dataclass(frozen=True)
 class AtorDaDps:
-    """``--no-mtls`` (§1.8): o ator é o titular do documento que a própria rota transporta.
+    """``--no-mtls`` (§1.8): ator do documento da rota ou, sem corpo, do emissor configurado.
 
     ``titular_do_payload`` é ligada no composition root com as funções do core
     (``codec.decodificar`` → ``rules.fatos_da_dps`` para o emitente da DPS;
     ``rules.fatos_do_pedido`` para o autor do evento). As exceções que ela levanta **não** são
     capturadas: payload corrompido continua respondendo ``E1225``, não ``E1209`` — a estratégia
     só sabe do ator, não do catálogo.
+
+    ``emissor`` é o titular de ``emitente.crt``: consultas (GET/HEAD) não transportam documento,
+    então no modo de desenvolvimento elas são atribuídas ao emissor do simulador. Sem esse
+    fallback, ``--no-mtls`` só serviria para emitir e registrar eventos.
     """
 
     titular_do_payload: Callable[[str], str]
+    emissor: Ator | None = None
 
     def __post_init__(self) -> None:
         if not callable(self.titular_do_payload):
             raise ValueError("titular_do_payload deve ser um callable")
+        if self.emissor is not None and not isinstance(self.emissor, Ator):
+            raise TypeError("emissor deve ser Ator quando informado")
 
     def ator(self, credencial: CredencialDeTransmissao) -> Ator:
-        if credencial.payload is None:
-            raise AtorNaoIdentificado(
-                credencial.contexto,
-                "rota sem corpo: sem certificado não há de quem inferir o transmissor",
-            )
-        return Ator(self.titular_do_payload(credencial.payload))
+        if credencial.payload is not None:
+            return Ator(self.titular_do_payload(credencial.payload))
+        if self.emissor is not None:
+            return self.emissor
+        raise AtorNaoIdentificado(
+            credencial.contexto,
+            "rota sem corpo: sem certificado e sem emissor configurado não há transmissor",
+        )
 
 
 def certificado_do_cliente(escopo: Mapping[str, Any]) -> bytes | None:

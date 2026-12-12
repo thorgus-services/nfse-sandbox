@@ -60,7 +60,8 @@ oficiais.
     subconjuntos usados pelos endpoints de parametrização e pelos cenários municipais configuráveis.
   - **mTLS e ambiente travado:** HTTPS com `ssl_cert_reqs=OPTIONAL` (sem certificado → resposta
     JSON `401`/`E2210`, jamais falha de handshake); sem validação de cadeia/validade, apenas a
-    presença de CNPJ/CPF no OID (`E1209`); `--no-mtls` usa HTTP e infere o ator da DPS. Toda
+    presença de CNPJ/CPF no OID (`E1209`); `--no-mtls` usa HTTP e infere o ator da DPS nos
+    comandos, caindo no titular de `emitente.crt` nas consultas sem corpo. Toda
     resposta Sefin devolve `tipoAmbiente=2`, o ADN devolve `HOMOLOGACAO`, a NFS-e gerada usa
     `tpAmb=2`/`ambGer=2`; DPS com `tpAmb=1` → `E0006`.
   - **Testes (`.harness/rules/testing.md`):** unitários dos módulos puros (`rules`, `nfse`,

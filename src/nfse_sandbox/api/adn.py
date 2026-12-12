@@ -63,7 +63,8 @@ class DependenciasAdn:
     ``consulta`` entra crua: o handler reconstrói o caso de uso só para trocar
     ``Operacao.agora`` (frozen), sem duplicar a composição de ports e callables.
     ``estrategia`` é ``AtorDoCertificado`` (mTLS) ou ``AtorDaDps`` (``--no-mtls``); no ADN o
-    ``--no-mtls`` não tem payload para inferir o ator, então o root escolhe a estratégia.
+    ``--no-mtls`` usa o titular de ``emitente.crt`` como ator, porque as consultas não têm
+    payload de onde inferir o transmissor.
     """
 
     consulta: DependenciasConsulta

@@ -285,9 +285,16 @@ def test_no_mtls_infere_ator_da_dps_e_do_pedido(montar, emissor) -> None:
             json={"pedidoRegistroEventoXmlGZipB64": pedido},
         )
         assert evento.status_code == 201, evento.text
-        # Sem corpo não há de quem inferir o ator: consulta continua exigindo certificado.
+        # Sem corpo, o ator é o emissor configurado (titular de emitente.crt), não a DPS.
         consulta = b.cliente.get(f"/SefinNacional/nfse/{chave}")
-        assert consulta.status_code == 401
+        assert consulta.status_code == 200, consulta.text
+        assert consulta.json()["chaveAcesso"] == chave
+        head = b.cliente.head(f"/SefinNacional/dps/{_id_dps()}")
+        assert head.status_code == 200
+        assert head.content == b""
+        distribuicao = b.cliente.get("/contribuintes/DFe/0")
+        assert distribuicao.status_code == 200, distribuicao.text
+        assert distribuicao.json()["LoteDFe"], distribuicao.text
 
 
 def test_validacao_global_monta_o_corpo_do_contrato(montar) -> None:
