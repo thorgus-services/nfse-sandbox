@@ -19,6 +19,13 @@ from nfse_sandbox.certs.generate import (
     gerar_certificado_cliente,
 )
 from nfse_sandbox.config import CONFIG_DSIG_DPS
+from nfse_sandbox.core.eventos import (
+    InfosEvento,
+    InfosSubstituicao,
+    construir_evento,
+    construir_pedido_substituicao,
+)
+from nfse_sandbox.core.ids import Chave, Leiaute
 from nfse_sandbox.core.nfse import EnderecoEmitente, InfosEmissao, construir_nfse
 from nfse_sandbox.core.signature import assinar, verificar
 from nfse_sandbox.core.xsd import (
@@ -151,6 +158,108 @@ def test_nfse_assinada_pelo_simulador_valida_no_pacote_oficial(
     validadores.validar(assinada)
 
 
+# ------------------------------------------------------------- evento (T07) no pacote 1.01
+# As 50 posições de ``TSChaveNFSe`` da NFS-e do ``_dps`` acima: o Id sem o literal ``NFS``.
+_CHAVE_NFSE = Chave.build(_CORPO_CHAVE, Leiaute.V1_01).valor[len("NFS") :]
+# Corpo da substituta: só o ``Cód.Num.`` muda, e o DV continua documentado (notas §3.2).
+_CORPO_SUBSTITUTA = "35503082" + "2" + "0" * 14 + "0000000000100" + "2601" + "000000003"
+_CHAVE_SUBSTITUTA = Chave.build(_CORPO_SUBSTITUTA, Leiaute.V1_01)
+# O assinador localiza o emitente no ``CNPJAutor`` do pedido embutido (mesmo CNPJ da DPS de teste).
+_CONFIG_EVENTO = replace(
+    CONFIG_DSIG_DPS,
+    caminho_emitente=("infEvento", "pedRegEvento", "infPedReg", "CNPJAutor"),
+)
+
+
+def _pedido_evento(*, codigo: str = "101101", especifico: str | None = None) -> str:
+    """``pedRegEvento`` de homologação com o ``Id`` da concatenação oficial (``PRE`` + 56)."""
+    conteudo = especifico
+    if conteudo is None:
+        conteudo = (
+            "<e101101><xDesc>Cancelamento de NFS-e</xDesc><cMotivo>1</cMotivo>"
+            "<xMotivo>Erro na emissão da NFS-e de teste</xMotivo></e101101>"
+        )
+    return (
+        f'<pedRegEvento xmlns="{_NAMESPACE}" versao="1.01">'
+        f'<infPedReg Id="PRE{_CHAVE_NFSE}{codigo}">'
+        "<tpAmb>2</tpAmb>"
+        "<verAplic>CONTRIBUINTE-1.0</verAplic>"
+        "<dhEvento>2026-01-02T09:00:00-03:00</dhEvento>"
+        "<CNPJAutor>00000000000000</CNPJAutor>"
+        f"<chNFSe>{_CHAVE_NFSE}</chNFSe>"
+        f"{conteudo}"
+        "</infPedReg></pedRegEvento>"
+    )
+
+
+def _dps_com_subst(substituida: str) -> str:
+    """``infDPS/subst`` logo antes de ``prest``, a ordem de ``TCInfDPS``:806."""
+    subst = (
+        f"<subst><chSubstda>{substituida}</chSubstda><cMotivo>01</cMotivo>"
+        "<xMotivo>Reenquadramento da NFS-e no Simples Nacional</xMotivo></subst>"
+    )
+    return _dps("1.01").replace("<prest>", f"{subst}<prest>", 1)
+
+
+def _infos_evento() -> InfosEvento:
+    return InfosEvento(
+        ver_aplic="SIMULADOR-0.1.0",
+        numero_dfse=205,
+        processado_em=datetime(
+            2026, 1, 2, 10, 30, 0, tzinfo=timezone(timedelta(hours=-3))
+        ),
+        num_seq_evento=1,
+    )
+
+
+def test_evento_gerado_valida_no_pacote_menos_pela_assinatura_ausente(
+    validadores,
+) -> None:
+    """``TCEvento``:14 exige ``ds:Signature`` depois de ``infEvento`` — quem assina é o use case.
+
+    A queixa de assinatura na raiz prova que a sequência de ``TCInfEvento``, os padrões de
+    ``TSIdEvento``/``TSNum3Dig``/``TSNumDFe`` e o ``pedRegEvento`` embutido não violaram o pacote.
+    """
+    with pytest.raises(SchemaInvalido) as erro:
+        validadores.validar(construir_evento(_pedido_evento(), _infos_evento()))
+    assert "Missing child element(s). Expected is ( " in str(erro.value)
+    assert "xmldsig#}Signature" in str(erro.value)
+
+
+def test_evento_assinado_pelo_simulador_valida_no_pacote_oficial(
+    validadores, emissor
+) -> None:
+    """É o artefato que ``registrar_evento`` devolve: assinado sobre o ``infEvento/@Id``."""
+    assinado = assinar(
+        construir_evento(_pedido_evento(), _infos_evento()), emissor, _CONFIG_EVENTO
+    )
+
+    assert f'Reference URI="#EVT{_CHAVE_NFSE}101101001"' in assinado
+    verificar(assinado, _CONFIG_EVENTO, aceita_dps_sem_assinatura=False)
+    validadores.validar(assinado)
+
+
+def test_evento_de_substituicao_autorado_valida_no_pacote_oficial(
+    validadores, emissor
+) -> None:
+    """DPS com ``subst`` → ``105102``: o pedido que o próprio simulador autorar também valida."""
+    pedido = construir_pedido_substituicao(
+        _dps_com_subst(_CHAVE_NFSE),
+        InfosSubstituicao(
+            evento=_infos_evento(),
+            chave_substituta=_CHAVE_SUBSTITUTA,
+            cnpj_autor="00000000000000",
+        ),
+    )
+    assinado = assinar(
+        construir_evento(pedido, _infos_evento()), emissor, _CONFIG_EVENTO
+    )
+
+    assert f'Reference URI="#EVT{_CHAVE_NFSE}105102001"' in assinado
+    verificar(assinado, _CONFIG_EVENTO, aceita_dps_sem_assinatura=False)
+    validadores.validar(assinado)
+
+
 def _checksums_dos_xsds() -> dict[str, str]:
     return {
         str(caminho.relative_to(_RAIZ_REPOSITORIO)): hashlib.sha256(
@@ -180,9 +289,7 @@ def test_validar_dps_1_02_rejeita_serie_99999(validadores):
 
 
 @pytest.mark.parametrize("versao", [None, "9.99"])
-def test_validar_versao_ausente_ou_desconhecida_carrega_e1235(
-    validadores, versao
-):
+def test_validar_versao_ausente_ou_desconhecida_carrega_e1235(validadores, versao):
     with pytest.raises(SchemaInvalido) as erro:
         validadores.validar(_dps(versao))
     assert erro.value.codigo == "E1235"
@@ -207,9 +314,7 @@ def test_carregamento_e_validacao_nao_alteram_bytes_dos_xsds():
     validadores.validar(_dps("1.01", serie="99999"))
     validadores.validar(_dps("1.02"))
     assert _checksums_dos_xsds() == antes
-    tipos_simples = (_DIR_101 / _ARQUIVO_TIPOS_SIMPLES_101).read_text(
-        encoding="utf-8"
-    )
+    tipos_simples = (_DIR_101 / _ARQUIVO_TIPOS_SIMPLES_101).read_text(encoding="utf-8")
     assert _PADRAO_DEFEITUOSO in tipos_simples
 
 

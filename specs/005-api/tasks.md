@@ -84,7 +84,7 @@
     - Teste unitário: herança de versão 1.00/1.01, chave com DV válido, rejeição explícita do
       1.02; XML resultante bem-formado (sem depender de lxml).
 
-- [ ] **T07:** Builder de eventos — `core/eventos.py`
+- [x] **T07:** Builder de eventos — `core/eventos.py`
   - **Files:** `src/nfse_sandbox/core/eventos.py`, `tests/unit/core/test_eventos.py`
   - **Acceptance:**
     - `construir_evento(...) -> str` stdlib pura a partir de `pedRegEvento`: cancelamento
