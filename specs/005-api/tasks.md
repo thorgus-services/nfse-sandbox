@@ -31,7 +31,7 @@
     - Teste unitário: invariantes respeitadas no cenário válido; cada invariante violada
       levanta erro; `Settings` é imutável e não lê ambiente/arquivo na construção.
 
-- [ ] **T03:** Extensão mínima da persistência — `core/ports.py` + `core/store.py`
+- [x] **T03:** Extensão mínima da persistência — `core/ports.py` + `core/store.py`
   - **Files:** `src/nfse_sandbox/core/ports.py`, `src/nfse_sandbox/core/store.py`,
     `tests/unit/core/test_ports.py`, `tests/integration/core/test_store.py`
   - **Acceptance:**

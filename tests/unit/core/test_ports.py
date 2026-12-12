@@ -25,22 +25,43 @@ from nfse_sandbox.core.ports import (
 pytestmark = pytest.mark.unit
 
 # Corpo sintético anonimizado (49 posições) com resto 2 → DV 9 (feature T01).
-CHAVE = Chave.parse("NFS35503081200000000000000000000000000126120000000029", Leiaute.V1_01)
+CHAVE = Chave.parse(
+    "NFS35503081200000000000000000000000000126120000000029", Leiaute.V1_01
+)
 ID_DPS = IdDps.parse("DPS" + "3550308" + "2" + "0" * 14 + "0" * 20, Leiaute.V1_01)
 # Leiaute 1.02 com letras: DV não verificável, serve como chave distinta.
 OUTRA_CHAVE = Chave.parse(
     "NFS355030812" + "12ABC340001991" + "0" * 22 + "A1B2" + "0", Leiaute.V1_02
 )
 DH_EMISSAO = datetime(2026, 12, 11, 10, 0, tzinfo=UTC)
+INSCRICAO = "35503081000199"
+OUTRA_INSCRICAO = "12345678000190"
 
 
-def _registro_nfse(chave: Chave = CHAVE) -> RegistroNfse:
+def _chave_variantes(posicao: int, digito: str) -> Chave:
+    """Chave 1.01 distinta com DV válido: troca uma posição numérica do corpo."""
+    corpo = CHAVE.corpo
+    return Chave.build(corpo[:posicao] + digito + corpo[posicao + 1 :], Leiaute.V1_01)
+
+
+# Mesma inscrição, NFS-e diferentes (a sequência de NSU é por inscrição).
+CHAVE_2 = _chave_variantes(40, "7")
+CHAVE_3 = _chave_variantes(40, "8")
+
+
+def _registro_nfse(
+    chave: Chave = CHAVE,
+    inscricao: str = INSCRICAO,
+    nsu: int = 1,
+) -> RegistroNfse:
     return RegistroNfse(
         chave=chave,
         id_dps=ID_DPS,
         versao="1.01",
         xml="<NFSe/>",
         dh_emissao=DH_EMISSAO,
+        inscricao=inscricao,
+        nsu=nsu,
     )
 
 
@@ -48,9 +69,20 @@ def _registro_dps() -> RegistroDps:
     return RegistroDps(id_dps=ID_DPS, versao="1.01", xml="<DPS/>")
 
 
-def _registro_evento(nsu: int, chave: Chave = CHAVE) -> RegistroEvento:
+def _registro_evento(
+    nsu: int,
+    chave: Chave = CHAVE,
+    inscricao: str = INSCRICAO,
+    num_seq_evento: int = 1,
+    codigo_evento: str = "101101",
+) -> RegistroEvento:
     return RegistroEvento(
-        nsu=nsu, chave_ref=chave, codigo_evento="101101", xml="<evento/>"
+        nsu=nsu,
+        chave_ref=chave,
+        codigo_evento=codigo_evento,
+        xml=f"<evento nsu='{nsu}'/>",
+        inscricao=inscricao,
+        num_seq_evento=num_seq_evento,
     )
 
 
@@ -68,6 +100,16 @@ class InMemoryNfseRepository:
 
     def existe(self, chave: Chave) -> bool:
         return chave.valor in self._registros
+
+    def por_inscricao(
+        self, inscricao: str, nsu_apos: int, limite: int
+    ) -> tuple[RegistroNfse, ...]:
+        selecionados = [
+            registro
+            for registro in self._registros.values()
+            if registro.inscricao == inscricao and registro.nsu > nsu_apos
+        ]
+        return tuple(sorted(selecionados, key=lambda r: r.nsu)[:limite])
 
 
 class InMemoryDpsRepository:
@@ -102,10 +144,35 @@ class InMemoryEventoRepository:
         self._registros.append(registro)
 
     def por_nfse(self, chave: Chave) -> tuple[RegistroEvento, ...]:
-        return tuple(r for r in self._registros if r.chave_ref == chave)
+        selecionados = (r for r in self._registros if r.chave_ref == chave)
+        return tuple(sorted(selecionados, key=lambda r: r.nsu))
 
     def por_nsu(self, nsu: int) -> RegistroEvento | None:
         return next((r for r in self._registros if r.nsu == nsu), None)
+
+    def por_inscricao(
+        self, inscricao: str, nsu_apos: int, limite: int
+    ) -> tuple[RegistroEvento, ...]:
+        selecionados = [
+            registro
+            for registro in self._registros
+            if registro.inscricao == inscricao and registro.nsu > nsu_apos
+        ]
+        return tuple(sorted(selecionados, key=lambda r: r.nsu)[:limite])
+
+    def por_tipo_seq(
+        self, chave: Chave, codigo_evento: str, num_seq_evento: int
+    ) -> RegistroEvento | None:
+        return next(
+            (
+                registro
+                for registro in self._registros
+                if registro.chave_ref == chave
+                and registro.codigo_evento == codigo_evento
+                and registro.num_seq_evento == num_seq_evento
+            ),
+            None,
+        )
 
 
 class InMemoryNsuRepository:
@@ -136,6 +203,40 @@ def test_nfse_command_e_query_persistem_e_consultam():
     assert consulta.existe(OUTRA_CHAVE) is False
 
 
+def test_nfse_query_por_inscricao_devolve_do_nsu_em_diante_em_ordem():
+    repositorio = InMemoryNfseRepository()
+    comando: NfseCommandPort = repositorio
+    consulta: NfseQueryPort = repositorio
+    primeiro = _registro_nfse(CHAVE, nsu=1)
+    segundo = _registro_nfse(CHAVE_2, nsu=2)
+    terceiro = _registro_nfse(CHAVE_3, nsu=3)
+
+    comando.persistir(terceiro)
+    comando.persistir(primeiro)
+    comando.persistir(segundo)
+
+    assert consulta.por_inscricao(INSCRICAO, 0, 10) == (primeiro, segundo, terceiro)
+    assert consulta.por_inscricao(INSCRICAO, 1, 10) == (segundo, terceiro)
+    assert consulta.por_inscricao(INSCRICAO, 3, 10) == ()
+
+
+def test_nfse_query_por_inscricao_limita_o_lote_e_exclui_outra_inscricao():
+    repositorio = InMemoryNfseRepository()
+    comando: NfseCommandPort = repositorio
+    consulta: NfseQueryPort = repositorio
+    primeiro = _registro_nfse(CHAVE, nsu=1)
+    segundo = _registro_nfse(CHAVE_2, nsu=2)
+    comando.persistir(primeiro)
+    comando.persistir(segundo)
+    comando.persistir(_registro_nfse(OUTRA_CHAVE, OUTRA_INSCRICAO, 1))
+
+    assert consulta.por_inscricao(INSCRICAO, 0, 1) == (primeiro,)
+    assert consulta.por_inscricao(OUTRA_INSCRICAO, 0, 10) == (
+        _registro_nfse(OUTRA_CHAVE, OUTRA_INSCRICAO, 1),
+    )
+    assert consulta.por_inscricao("98765432000111", 0, 10) == ()
+
+
 def test_nfse_query_nao_grava_registro():
     repositorio = InMemoryNfseRepository()
     consulta: NfseQueryPort = repositorio
@@ -143,6 +244,7 @@ def test_nfse_query_nao_grava_registro():
     assert consulta.por_chave(CHAVE) is None
     assert consulta.por_chave(CHAVE) is None
     assert consulta.existe(CHAVE) is False
+    assert consulta.por_inscricao(INSCRICAO, 0, 10) == ()
 
 
 def test_dps_command_e_query_persistem_e_vinculam_chave():
@@ -177,21 +279,73 @@ def test_evento_command_e_query_persistem_e_consultam_por_nfse_e_nsu():
     assert consulta.por_nsu(99) is None
 
 
+def test_evento_query_por_inscricao_devolve_do_nsu_em_diante_em_ordem():
+    repositorio = InMemoryEventoRepository()
+    comando: EventoCommandPort = repositorio
+    consulta: EventoQueryPort = repositorio
+    primeiro = _registro_evento(1)
+    segundo = _registro_evento(2, chave=CHAVE_2)
+    terceiro = _registro_evento(3, chave=CHAVE_3)
+
+    comando.persistir(terceiro)
+    comando.persistir(primeiro)
+    comando.persistir(segundo)
+
+    assert consulta.por_inscricao(INSCRICAO, 1, 10) == (segundo, terceiro)
+    assert consulta.por_inscricao(INSCRICAO, 0, 2) == (primeiro, segundo)
+    assert consulta.por_inscricao(OUTRA_INSCRICAO, 0, 10) == ()
+
+
+def test_evento_query_por_tipo_seq_filtra_por_chave_tipo_e_sequencial():
+    repositorio = InMemoryEventoRepository()
+    comando: EventoCommandPort = repositorio
+    consulta: EventoQueryPort = repositorio
+    cancelamento = _registro_evento(2, num_seq_evento=1)
+    outro_seq = _registro_evento(3, num_seq_evento=2)
+    outro_tipo = _registro_evento(4, codigo_evento="105102", num_seq_evento=1)
+
+    comando.persistir(cancelamento)
+    comando.persistir(outro_seq)
+    comando.persistir(outro_tipo)
+
+    assert consulta.por_tipo_seq(CHAVE, "101101", 1) == cancelamento
+    assert consulta.por_tipo_seq(CHAVE, "101101", 2) == outro_seq
+    assert consulta.por_tipo_seq(CHAVE, "105102", 1) == outro_tipo
+    assert consulta.por_tipo_seq(CHAVE, "101101", 9) is None
+    assert consulta.por_tipo_seq(CHAVE_2, "101101", 1) is None
+
+
 def test_evento_query_nao_grava_registro():
     repositorio = InMemoryEventoRepository()
     consulta: EventoQueryPort = repositorio
 
     assert consulta.por_nfse(CHAVE) == ()
     assert consulta.por_nsu(1) is None
+    assert consulta.por_inscricao(INSCRICAO, 0, 10) == ()
+    assert consulta.por_tipo_seq(CHAVE, "101101", 1) is None
     assert consulta.por_nfse(CHAVE) == ()
+
+
+def test_nsu_de_evento_nao_identifica_globalmente_a_linha():
+    repositorio = InMemoryEventoRepository()
+    comando: EventoCommandPort = repositorio
+    consulta: EventoQueryPort = repositorio
+    meu = _registro_evento(1, inscricao=INSCRICAO)
+    do_vizinho = _registro_evento(1, chave=OUTRA_CHAVE, inscricao=OUTRA_INSCRICAO)
+
+    assert meu != do_vizinho
+    assert comando.persistir(meu) is None
+    assert comando.persistir(do_vizinho) is None
+    assert consulta.por_inscricao(INSCRICAO, 0, 10) == (meu,)
+    assert consulta.por_inscricao(OUTRA_INSCRICAO, 0, 10) == (do_vizinho,)
 
 
 def test_nsu_command_e_query_alocam_de_forma_monotonica_por_inscricao():
     repositorio = InMemoryNsuRepository()
     comando: NsuCommandPort = repositorio
     consulta: NsuQueryPort = repositorio
-    inscricao = "35503081000199"
-    outra = "35503081000198"
+    inscricao = INSCRICAO
+    outra = OUTRA_INSCRICAO
 
     assert consulta.nsu_atual(inscricao) == 0
     assert comando.proximo_nsu(inscricao) == 1
@@ -204,8 +358,8 @@ def test_nsu_query_nao_aloca_nsu():
     repositorio = InMemoryNsuRepository()
     consulta: NsuQueryPort = repositorio
 
-    assert consulta.nsu_atual("35503081000199") == 0
-    assert consulta.nsu_atual("35503081000199") == 0
+    assert consulta.nsu_atual(INSCRICAO) == 0
+    assert consulta.nsu_atual(INSCRICAO) == 0
 
 
 def test_registros_reutilizam_value_objects_de_ids():
@@ -224,28 +378,73 @@ def test_registro_nfse_rejeita_xml_vazio():
             versao="1.01",
             xml="  ",
             dh_emissao=DH_EMISSAO,
+            inscricao=INSCRICAO,
+            nsu=1,
         )
     assert erro.value.campo == "xml"
 
 
-def test_registro_evento_rejeita_nsu_negativo():
+@pytest.mark.parametrize("inscricao", ["", "   ", None])
+def test_registro_nfse_rejeita_inscricao_vazia(inscricao: str) -> None:
     with pytest.raises(RegistroInvalido) as erro:
-        _registro_evento(-1)
+        _registro_nfse(inscricao=inscricao)  # type: ignore[arg-type]
+    assert erro.value.campo == "inscricao"
+
+
+@pytest.mark.parametrize("nsu", [0, -1])
+def test_registro_nfse_rejeita_nsu_nao_positivo(nsu: int) -> None:
+    with pytest.raises(RegistroInvalido) as erro:
+        _registro_nfse(nsu=nsu)
     assert erro.value.campo == "nsu"
+
+
+def test_registro_evento_rejeita_nsu_nao_positivo():
+    with pytest.raises(RegistroInvalido) as erro:
+        _registro_evento(0)
+    assert erro.value.campo == "nsu"
+
+
+@pytest.mark.parametrize("num_seq_evento", [0, -1])
+def test_registro_evento_rejeita_num_seq_evento_nao_positivo(
+    num_seq_evento: int,
+) -> None:
+    # 1.01/1.02 tiposEventos.xsd: "nSeqEvento = 001" para evento único.
+    with pytest.raises(RegistroInvalido) as erro:
+        _registro_evento(1, num_seq_evento=num_seq_evento)
+    assert erro.value.campo == "num_seq_evento"
+
+
+def test_registro_evento_rejeita_inscricao_vazia():
+    with pytest.raises(RegistroInvalido) as erro:
+        _registro_evento(1, inscricao="")
+    assert erro.value.campo == "inscricao"
+
+
+def test_registro_evento_rejeita_codigo_evento_vazio():
+    with pytest.raises(RegistroInvalido) as erro:
+        _registro_evento(1, codigo_evento=" ")
+    assert erro.value.campo == "codigo_evento"
 
 
 def test_registro_nsu_rejeita_valor_negativo():
     with pytest.raises(RegistroInvalido) as erro:
-        RegistroNsu(inscricao="35503081000199", valor=-1)
+        RegistroNsu(inscricao=INSCRICAO, valor=-1)
     assert erro.value.campo == "valor"
 
 
 def test_registros_sao_imutaveis():
     registro = _registro_nfse()
+    evento = _registro_evento(1)
     campo_xml = "xml"
     campo_versao = "versao"
+    campo_nsu = "nsu"
+    campo_seq = "num_seq_evento"
 
     with pytest.raises(FrozenInstanceError):
         setattr(registro, campo_xml, "<outro/>")
     with pytest.raises(FrozenInstanceError):
         setattr(_registro_dps(), campo_versao, "1.02")
+    with pytest.raises(FrozenInstanceError):
+        setattr(registro, campo_nsu, 99)
+    with pytest.raises(FrozenInstanceError):
+        setattr(evento, campo_seq, 99)
