@@ -148,7 +148,7 @@
     - Teste unitário com certificados gerados por `certs/generate.py` (CNPJ/CPF nos dois
       encodings) e ausência; boundary mantido (não importado pelo core).
 
-- [ ] **T12:** Router Sefin — `api/sefin.py`
+- [x] **T12:** Router Sefin — `api/sefin.py`
   - **Files:** `src/nfse_sandbox/api/sefin.py`, `tests/integration/api/test_sefin.py`
   - **Acceptance:**
     - 6 operações com caminhos/verbos exatos: `POST /SefinNacional/nfse`,

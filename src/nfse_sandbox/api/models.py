@@ -34,9 +34,9 @@ Decisões de borda (e o porquê):
 from __future__ import annotations
 
 import re
-from typing import Any, Final, Literal
+from typing import Annotated, Any, Final, Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, BeforeValidator, ConfigDict
 
 from nfse_sandbox.core.use_cases import (
     DocumentoDistribuido,
@@ -123,6 +123,9 @@ CodigoEventoDeRota = Literal[
     467201,
     907201,
 ]
+# Path param chega como texto: o `Literal` do pydantic compara valor (não converte "101101"),
+# então o `int` entra antes da validação do enum — é o tipo que a rota Sefin declara.
+CodigoEventoDeRotaPath = Annotated[CodigoEventoDeRota, BeforeValidator(int)]
 
 # -------------------------------------------------------------------------------------------- base
 
