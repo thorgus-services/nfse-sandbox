@@ -28,7 +28,7 @@
     - **Não abre o gate:** `exigir_leiaute_de_emissao` continua rejeitando `"1.02"` nesta task (abre
       na T02); o ramo 1.02 de `_corpo_da_chave` é exercitado por chamada direta.
 
-- [ ] **T02:** Builder da NFS-e 1.02 — gate, sequência de `infNFSe` e `valores`
+- [x] **T02:** Builder da NFS-e 1.02 — gate, sequência de `infNFSe` e `valores`
   - **Files:** `src/nfse_sandbox/core/nfse.py`, `tests/unit/core/test_nfse.py`, `tests/unit/core/test_use_cases.py`
   - **Acceptance:**
     - Abrir o gate: `_VERSOES_DE_EMISSAO = frozenset({"1.00", "1.01", "1.02"})`; `construir_nfse`
