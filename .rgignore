@@ -1,0 +1,7 @@
+# Exclude heavy/binary artifacts from code search (ripgrep honors this file).
+# Caches, .venv, dist/, build/ are already skipped via .gitignore; this covers
+# the tracked-but-heavy files that should never be searched or loaded whole.
+*.pdf
+*.xlsx
+*.xls
+uv.lock

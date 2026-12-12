@@ -16,7 +16,7 @@ Follow these steps in exact order:
      - Push the feature branch: `git push -u origin <branch>`.
      - Open a Pull Request against `main`: `gh pr create --base main --head <branch> --title "<type>(<slug>): <summary>" --body "<generated description>"`.
      - Inform the user that implementation is complete and the PR is open for review; run **`retro`** after the PR is merged.
-   - Read `<activeFeatureDir>/spec.md` (and `design.md`, if present) plus relevant `.harness/rules/` files scoped strictly to this task.
+   - Read only the relevant `.harness/rules/` files scoped to this task. Do **not** re-read `spec.md`/`design.md` here — `tasks.md` must already carry the task's `Files:` and `Acceptance:` (see the `plan` playbook). Open `spec.md`/`design.md` only if a task's acceptance is ambiguous.
 
 3. **Implement & Validate Sensors:**
    - Write the production code and automated tests required by the task's acceptance criteria.

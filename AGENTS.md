@@ -19,6 +19,7 @@ When the user enters one of the keywords below (alone or with context), execute 
 ## Dev environment tips
 - Initialize git hooks and state files across Windows, Linux, and macOS (Intel/ARM) with `node .harness/cli.mjs init` (coding agents read `AGENTS.md` natively; no alias files needed).
 - Always read `.harness/lessons.md` before planning or modifying code to avoid repeating past mistakes.
+- Read heavy/binary files by targeted range, never whole: never load `uv.lock` or `docs/official/**` PDFs/XLSX into context; open PDFs/XLSX by page/range and search with narrow patterns. `.rgignore` already keeps binaries and `uv.lock` out of code search.
 - Keep context clean: complete only one task (`- [ ]`) from `tasks.md` per `next` cycle so the session can be safely cleared (`/clear`) or restarted.
 
 ## Code style guidelines
