@@ -173,7 +173,7 @@
       NFS-e **e** eventos ordenados por NSU, e cada código de autorização devolvido com
       status/corpo corretos.
 
-- [ ] **T14:** Router de parametrização (read-only) — `api/parametrizacao.py`
+- [x] **T14:** Router de parametrização (read-only) — `api/parametrizacao.py`
   - **Files:** `src/nfse_sandbox/api/parametrizacao.py`, `tests/integration/api/test_parametrizacao.py`
   - **Acceptance:**
     - 6 endpoints read-only a partir de `data/`: `convenio`, `aliquota`,

@@ -404,14 +404,20 @@ class BeneficioInscricao(_Contrato):
 
 
 class Beneficio(_Contrato):
-    """`Beneficio` (Contrato:1491)."""
+    """`Beneficio` (Contrato:1491).
+
+    `tipoReducaoBC` fica nulo quando o benefício não é redução de base de cálculo (isenção ou
+    alíquota diferenciada), que é o caso de todo o dataset: nem o contrato do simulador nem o
+    swagger oficial declaram `required`, e a semântica dos valores 1|2 não está documentada.
+    A rota de parametrização omite a chave (`exclude_none`) para não emitir `null` num `$ref`.
+    """
 
     codigoBeneficio: str | None = None
     descricao: str | None = None
     dataInicioVigencia: str
     dataFimVigencia: str | None = None
     tipoBeneficio: TipoBeneficioMunicipal
-    tipoReducaoBC: TipoReducaoBaseDeCalculo
+    tipoReducaoBC: TipoReducaoBaseDeCalculo | None = None
     reducaoPercentualBC: float | None = None
     aliquotaDiferenciada: float | None = None
     restritoAoMunicipio: bool | None = None
