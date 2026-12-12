@@ -47,6 +47,7 @@ _MODULOS_PUROS = (
     "core/codec.py",
     "core/ports.py",
     "core/rules.py",
+    "core/nfse.py",
 )
 _IMPORTS_PROIBIDOS_EM_PUROS = frozenset(
     {
