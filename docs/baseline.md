@@ -150,12 +150,15 @@ Consequência explícita exigida pela spec: **`core/ids.py` precisa aceitar dois
 - **AD-4 — amplitude dos grupos RTC/IBS-CBS.** `finNFSe`, `indDest`/`dest`, o grupo `IBSCBS`
   **declarado** da DPS, `vAjusteBC` e `nDUIMP`/`nDUE` são **preservados via DPS embutida**
   (vivem dentro de `infDPS`, que o builder embute verbatim com a assinatura do cliente). Já o
-  grupo `IBSCBS` da NFS-e (`TCRTCIBSCBS`, "informações geradas pelo sistema") e
-  `verCalcIBSCBS` **não são gerados** pelo simulador — produzi-los exigiria a calculadora
-  nacional de IBS/CBS, que permanece no roadmap (§6, item 4); uma NFS-e 1.02 sem esses
-  elementos é válida contra `xsd/1.02/`. `emitRepres`/`verCalcIBSCBS` só são emitidos quando
-  `InfosEmissao` os carrega (capacidade de round-trip, omitidos por padrão). Também é decisão
-  de escopo, não regra oficial.
+  grupo `IBSCBS` da NFS-e (`TCRTCIBSCBS`, "informações geradas pelo sistema") é
+  **condicionado à calculadora**: `RN DPS_NFS-e 1.02` **E1515** o exige quando
+  `ind_gIBSCBS = 1` e **E1517** o proíbe quando `= 0`. O simulador nunca o gera — correto para
+  o cenário `CST=000` (não tributado, `ind_gIBSCBS = 0`), mas divergente para DPS com IBS/CBS
+  tributável, que exigem a calculadora nacional (roadmap §6, item 4); sem o grupo, a NFS-e 1.02
+  continua válida contra `xsd/1.02/`. Quanto a `verCalcIBSCBS`, a omissão é conforme: **E1293**
+  só proíbe o campo quando `ambGer = 1`, e o simulador é Sefin Nacional (`ambGer = 2`).
+  `emitRepres`/`verCalcIBSCBS` só são emitidos quando `InfosEmissao` os carrega (capacidade de
+  round-trip, omitidos por padrão). Também é decisão de escopo, não regra oficial.
 
 ## 4. Revisão do contrato (`docs/nfse-nacional-simulador.openapi.yaml`)
 
@@ -204,6 +207,16 @@ ou ausência de regra explicitamente declarada.
    T04 (eventos, agora sem a falsa divergência 5 × 16).
 3. Aplicar §4 em um ciclo próprio de edição do contrato, com os testes correspondentes.
 4. Suporte completo à emissão 1.02 (RTC/IBS-CBS) permanece no roadmap, fora desta feature.
+   Isso inclui gerar o grupo `IBSCBS` da NFS-e quando a calculadora indicar tributação IBS/CBS
+   (`ind_gIBSCBS = 1`): Anexo I v1.02 `RN DPS_NFS-e 1.02` **E1515** (exigência) / **E1517**
+   (proibição quando `= 0`). Hoje o simulador nunca o gera — correto apenas para o cenário
+   `CST=000` (não tributado, `ind_gIBSCBS = 0`); para DPS com IBS/CBS tributável a NFS-e emitida
+   divergiria da Sefin real. `verCalcIBSCBS` já está conforme: **E1293** só proíbe o campo quando
+   `ambGer = 1`, e o simulador é Sefin Nacional (`ambGer = 2`).
+5. **E1302 (MEI):** para prestador optante do Simples Nacional do tipo MEI (`opSimpNac = 2`), só
+   `vLiq` pode ser informado no grupo `valores` (`RN DPS_NFS-e 1.02`!H54). O builder de emissão
+   emite `valores` completo incondicionalmente — divergência herdada do caminho 1.01 (não
+   introduzida pela 006), a corrigir para manter a fidelidade ao comportamento oficial.
 
 ## 7. Procedência dos achados (verificados em 2026-12-11)
 
