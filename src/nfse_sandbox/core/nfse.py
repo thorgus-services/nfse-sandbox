@@ -1,4 +1,4 @@
-"""Builder da NFS-e (leiaute 1.01/1.00) a partir da DPS — stdlib puro, sem assinar.
+"""Builder da NFS-e (leiautes 1.01/1.00 e 1.02) a partir da DPS — stdlib puro, sem assinar.
 
 O módulo monta o documento ``NFSe`` (``infNFSe`` + a DPS recebida embutida) que
 ``core/use_cases.py`` assina em seguida com o adaptador injetado: aqui não entram ``signxml`` nem
@@ -18,9 +18,16 @@ Enums de saída            ``TStat``:1292, ``TSAmbGeradorNFSe``:71, ``TSTipoEmis
 Padrões numéricos e data  ``TSDec15V2``:1432, ``TSDec1V2``:1441, ``TSDateTimeUTC``:140
 ========================  ==========================================================
 
+O caminho 1.02 segue o pacote ``docs/official/xsd/1.02/``: ``TCInfNFSe`` ganha
+``verCalcIBSCBS`` (após ``ambGer``) e ``emitRepres`` (entre ``emit`` e ``valores`` —
+``tiposComplexos_v1.02.xsd``:82,137), e ``TCValoresNFSe`` troca o ``vCalcDR`` por
+``vCalcAjusteBCISSQN`` (``tiposComplexos_v1.02.xsd``:253), lido de ``valores/vAjusteBC``
+(``TCInfoAjusteBC``:1918).
+
 Fórmulas de ``infNFSe/valores`` (anotações de ``TCValoresNFSe`` no mesmo XSD):
 
-- ``vBC = vServ − descIncond − (vDR|vCalcDR) − (vRedBCBM|vCalcBM)``
+- ``vBC = vServ − descIncond − (vDR|vCalcDR) − (vRedBCBM|vCalcBM)`` no 1.01; no 1.02 o par
+  de dedução dá lugar a ``(vAjusteBCISSQN|vCalcAjusteBCISSQN)``
 - ``vISSQN = vBC × pAliqAplic / 100`` — meio para cima em 2 casas, a mesma convenção de
   ``rules.ValoresIssqn.conferir_proporcao``, que é quem confere o ``E1289`` no documento gerado.
 - ``vTotalRet = Σ(vRetCP + vRetIRRF + vRetCSLL) + vISSQN`` quando o ISSQN é retido.
@@ -29,10 +36,10 @@ Fórmulas de ``infNFSe/valores`` (anotações de ``TCValoresNFSe`` no mesmo XSD)
 Decisões de simulação (onde a norma não fixa, o código decide e registra onde decidiu):
 
 - **``@versao`` tem uma única fonte: a DPS.** O builder não recebe versão à parte — herda o
-  literal (``1.00``→``1.00``, ``1.01``→``1.01``) e levanta :class:`LeiauteEmissaoNaoSuportado`
-  para ``1.02`` **sem rebaixar** (design 005 §1.9). O contrato não tem ``E####`` para "emissão
-  1.02 não suportada": a exceção é deliberadamente **sem** ``codigo``, e a borda devolve a
-  mensagem descritiva (422/400) em vez de forjar um código.
+  literal (``1.00``→``1.00``, ``1.01``→``1.01``, ``1.02``→``1.02``) e seleciona pela versão o
+  leiaute da chave e o ramo de ``valores`` (design 006 AD-1/AD-5). Versão desconhecida levanta
+  :class:`LeiauteEmissaoNaoSuportado` **sem rebaixar**: o contrato não tem ``E####`` para isso,
+  a exceção é deliberadamente **sem** ``codigo`` e a borda devolve a mensagem descritiva.
 - **O que entra pelo ``chave`` do plano é o corpo, não a chave pronta.** As 49 posições sem o
   literal ``NFS`` e sem o DV vêm de quem aloca o ``nNFSe`` e sorteia o ``Cód.Num.`` (módulo puro
   não usa aleatoriedade); o DV é calculado aqui, reusando
@@ -59,8 +66,12 @@ Decisões de simulação (onde a norma não fixa, o código decide e registra on
 - ``AnoMes`` é ``AAMM`` da **emissão**: os 4 dígitos ``2612`` do crítico de
   ``docs/notas-implementacao.md`` §7.1 (emissão em 02/12/2026, competência 30/11/2026) só
   decompõem nessa ordem.
-- O grupo ``IBSCBS`` da NFS-e não é gerado: a emissão 1.02 (RTC/IBS-CBS) é roadmap
-  (``docs/baseline.md`` §3.5).
+- ``valores`` 1.02: ``vCalcAjusteBCISSQN`` substitui ``vCalcDR`` e lê ``vAjusteBC`` (direto,
+  percentual sobre ``vServ`` ou soma de ``documentos/docAjusteBC/vAjusteAplic``); a aritmética
+  do ISSQN é a mesma do 1.01 (design 006 AD-5).
+- O grupo ``IBSCBS`` da NFS-e e o ``verCalcIBSCBS`` da calculadora nacional não são gerados
+  (RTC/IBS-CBS é roadmap — ``docs/baseline.md`` §6.4, design 006 AD-4); ``verCalcIBSCBS`` e
+  ``emitRepres`` só saem quando :class:`InfosEmissao` os carrega.
 - ``processado_em`` é formatado com fuso numérico de hora inteira (``TSDateTimeUTC`` não aceita
   ``Z``) e sem fração de segundo.
 
@@ -83,8 +94,12 @@ from xml.sax.saxutils import escape
 from nfse_sandbox.core.ids import Chave, Leiaute
 
 _NAMESPACE: Final = "http://www.sped.fazenda.gov.br/nfse"
-_VERSOES_DE_EMISSAO: Final = frozenset({"1.00", "1.01"})
-_LEIAUTE_DE_EMISSAO: Final = Leiaute.V1_01
+_VERSOES_DE_EMISSAO: Final = frozenset({"1.00", "1.01", "1.02"})
+_LEIAUTE_DE_EMISSAO_POR_VERSAO: Final = {
+    "1.00": Leiaute.V1_01,
+    "1.01": Leiaute.V1_01,
+    "1.02": Leiaute.V1_02,
+}
 _AMBIENTE_SEFIN: Final = "2"
 _TIPO_INSCRICAO: Final = {"CNPJ": "2", "CPF": "1"}
 _TIPO_BENEFICIO_POR_CAMPO: Final = {"pRedBCBM": "2", "vRedBCBM": "3"}
@@ -94,10 +109,13 @@ _ESTATUTOS: Final = frozenset({"100", "102", "103", "107"})
 _TIPOS_EMISSAO: Final = frozenset({"1", "2"})
 _PROCESSOS_EMISSAO: Final = frozenset({"1", "2", "3"})
 _TIPOS_BENEFICIO: Final = frozenset({"1", "2", "3", "4"})
+_INDICADORES_REPRESENTACAO: Final = frozenset({"1", "2", "3"})
 _LARGURA_MUNICIPIO: Final = 7
 _LARGURA_INSCRICAO: Final = 14
 _LARGURA_CEP: Final = 8
 _LARGURA_UF: Final = 2
+_LARGURA_CPF: Final = 11
+_ALFABETO_CNPJ: Final = frozenset("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ")
 _LARGURA_MAXIMA_SEQUENCIAL: Final = 13
 _ZERO: Final = Decimal(0)
 _CENTAVO: Final = Decimal("0.01")
@@ -123,7 +141,7 @@ _DECLARACAO_XML: Final = re.compile(r"^\s*<\?xml[^?]*\?>\s*")
 
 
 class LeiauteEmissaoNaoSuportado(ValueError):
-    """O ``@versao`` da DPS não é um leiaute que o simulador emite (``1.02`` ou desconhecido)."""
+    """O ``@versao`` da DPS não é um leiaute que o simulador emite (desconhecido)."""
 
     def __init__(self, versao: str) -> None:
         self.versao = versao
@@ -176,6 +194,22 @@ def _exigir_enumeracao(
 def _exigir_digitos(valor: str, largura: int, campo: str) -> None:
     if len(valor) != largura or not valor.isdigit():
         raise ValueError(f"{campo} deve ter {largura} posições numéricas")
+
+
+def _exigir_cnpj(valor: str, campo: str = "cnpj") -> None:
+    """``TSCNPJ`` 1.02: 14 posições ``[0-9A-Z]`` (aceita o CNPJ alfanumérico tipo C)."""
+    if (
+        not isinstance(valor, str)
+        or len(valor) != _LARGURA_INSCRICAO
+        or not all(caractere in _ALFABETO_CNPJ for caractere in valor)
+    ):
+        raise ValueError(f"{campo} deve ter {_LARGURA_INSCRICAO} posições [0-9A-Z]")
+
+
+def _exigir_cpf(valor: str, campo: str = "cpf") -> None:
+    """``TSCPF``: 11 posições numéricas."""
+    if not isinstance(valor, str) or len(valor) != _LARGURA_CPF or not valor.isdigit():
+        raise ValueError(f"{campo} deve ter {_LARGURA_CPF} posições numéricas")
 
 
 def _exigir_uf(valor: str) -> None:
@@ -235,6 +269,26 @@ class EnderecoEmitente:
 
 
 @dataclass(frozen=True)
+class EmitenteRepresentante:
+    """``infNFSe/emitRepres`` (``TCEmitRepres``): indicador + exatamente um CNPJ/CPF."""
+
+    ind_representacao: str
+    cnpj: str | None = None
+    cpf: str | None = None
+
+    def __post_init__(self) -> None:
+        _exigir_enumeracao(
+            self.ind_representacao, _INDICADORES_REPRESENTACAO, "ind_representacao"
+        )
+        if (self.cnpj is None) == (self.cpf is None):
+            raise ValueError("emitRepres exige exatamente um entre cnpj e cpf")
+        if self.cnpj is not None:
+            _exigir_cnpj(self.cnpj)
+        if self.cpf is not None:
+            _exigir_cpf(self.cpf)
+
+
+@dataclass(frozen=True)
 class InfosEmissao:
     """O que o simulador gera ou resolve de cadastro/dataset para montar o ``infNFSe``.
 
@@ -262,8 +316,14 @@ class InfosEmissao:
     descricao_local_incidencia: str | None = None
     tipo_beneficio: str | None = None
     observacoes: str | None = None
+    ver_calc_ibscbs: str | None = None
+    emitente_representante: EmitenteRepresentante | None = None
 
     def __post_init__(self) -> None:
+        self._conferir_identificacao()
+        self._conferir_opcionais()
+
+    def _conferir_identificacao(self) -> None:
         _exigir_sequencial(self.numero_dfse, "numero_dfse")
         _exigir_fuso_de_saida(self.processado_em, "processado_em")
         _exigir_texto(self.ver_aplic, "ver_aplic")
@@ -276,6 +336,8 @@ class InfosEmissao:
             _exigir_texto(getattr(self, campo), campo)
         if not isinstance(self.endereco_emitente, EnderecoEmitente):
             raise TypeError("endereco_emitente deve ser EnderecoEmitente")
+
+    def _conferir_opcionais(self) -> None:
         _exigir_enumeracao(self.situacao, _ESTATUTOS, "situacao")
         _exigir_enumeracao(self.tipo_emissao, _TIPOS_EMISSAO, "tipo_emissao")
         _exigir_enumeracao(
@@ -288,13 +350,19 @@ class InfosEmissao:
             )
         if self.aliquota_aplicada is not None:
             _exigir_aliquota(self.aliquota_aplicada)
+        if self.ver_calc_ibscbs is not None:
+            _exigir_texto(self.ver_calc_ibscbs, "ver_calc_ibscbs")
+        if self.emitente_representante is not None and not isinstance(
+            self.emitente_representante, EmitenteRepresentante
+        ):
+            raise TypeError("emitente_representante deve ser EmitenteRepresentante")
 
 
 # -------------------------------------------------------------------------- construção
 def exigir_leiaute_de_emissao(versao: str) -> None:
-    """Rejeita o leiaute que o simulador valida mas não emite (design 005 §1.9).
+    """Rejeita o leiaute que o simulador não emite (versão desconhecida).
 
-    A borda também o consulta antes de alocar NSU: sem essa porta, um ``@versao="1.02"`` só
+    A borda também o consulta antes de alocar NSU: sem essa porta, uma versão desconhecida só
     falharia dentro de :func:`construir_nfse`, depois de a sequência de distribuição já ter
     consumido um número.
     """
@@ -306,18 +374,21 @@ def construir_nfse(dps_xml: str, corpo_chave: str, infos: InfosEmissao) -> str:
     """Monta o texto da ``NFSe`` (sem assinar) a partir da DPS e do que a borda gera.
 
     ``corpo_chave`` são as 49 posições sem o literal ``NFS`` e sem o DV; a NFS-e resultante herda
-    o ``@versao`` da DPS e traz a DPS recebida embutida como último filho de ``infNFSe``.
+    o ``@versao`` da DPS e traz a DPS recebida embutida como último filho de ``infNFSe``. A
+    versão também seleciona o leiaute da chave e a forma do grupo ``valores`` (1.02 troca
+    ``vCalcDR`` por ``vCalcAjusteBCISSQN``).
     """
     raiz = _raiz_da_dps(dps_xml)
     versao = _versao_de_emissao(raiz)
     inf = _filho_obrigatorio(raiz, "infDPS")
-    chave = Chave.build(corpo_chave, _LEIAUTE_DE_EMISSAO)
+    chave = Chave.build(corpo_chave, _LEIAUTE_DE_EMISSAO_POR_VERSAO[versao])
     _conferir_concatenacao(chave, inf)
     corpo = chave.corpo
     conteudo = (
-        _cabecalho(corpo, infos)
+        _cabecalho(corpo, infos, versao)
         + _grupo_emitente(inf, corpo, infos)
-        + _grupo_valores(inf, infos)
+        + _grupo_representante(infos)
+        + _grupo_valores(inf, infos, versao)
         + _folha("xOutInf", infos.observacoes)
         + _dps_embutida(dps_xml)
     )
@@ -328,8 +399,12 @@ def construir_nfse(dps_xml: str, corpo_chave: str, infos: InfosEmissao) -> str:
     )
 
 
-def _cabecalho(corpo: str, infos: InfosEmissao) -> str:
-    """Os campos escalares de ``infNFSe``, na sequência exata de ``TCInfNFSe``."""
+def _cabecalho(corpo: str, infos: InfosEmissao, versao: str) -> str:
+    """Os campos escalares de ``infNFSe``, na sequência exata de ``TCInfNFSe``.
+
+    ``verCalcIBSCBS`` só existe no 1.02 (``TCInfNFSe``): fora dele o campo seria inválido mesmo
+    que :class:`InfosEmissao` o carregue.
+    """
     return "".join(
         (
             _folha("xLocEmi", infos.descricao_municipio_emissor),
@@ -342,6 +417,10 @@ def _cabecalho(corpo: str, infos: InfosEmissao) -> str:
             _folha("xNBS", infos.descricao_nbs),
             _folha("verAplic", infos.ver_aplic),
             _folha("ambGer", corpo[_CORPO_AMBIENTE]),
+            _folha(
+                "verCalcIBSCBS",
+                infos.ver_calc_ibscbs if versao == "1.02" else None,
+            ),
             _folha("tpEmis", infos.tipo_emissao),
             _folha("procEmi", infos.processo_emissao),
             _folha("cStat", infos.situacao),
@@ -377,18 +456,35 @@ def _grupo_emitente(inf: ElementTree.Element, corpo: str, infos: InfosEmissao) -
     )
 
 
-def _grupo_valores(inf: ElementTree.Element, infos: InfosEmissao) -> str:
-    """``valores`` (``TCValoresNFSe``): o trio do ISSQN e o líquido, calculados sobre a DPS."""
+def _grupo_representante(infos: InfosEmissao) -> str:
+    """``emitRepres`` (``TCEmitRepres``): indicador e o CNPJ/CPF escolhido, quando informados."""
+    representante = infos.emitente_representante
+    if representante is None:
+        return ""
+    return _grupo(
+        "emitRepres",
+        _folha("indRepresentacao", representante.ind_representacao)
+        + _folha("CNPJ", representante.cnpj)
+        + _folha("CPF", representante.cpf),
+    )
+
+
+def _grupo_valores(inf: ElementTree.Element, infos: InfosEmissao, versao: str) -> str:
+    """``valores`` (``TCValoresNFSe``): o trio do ISSQN e o líquido, calculados sobre a DPS.
+
+    1.02 troca a dedução/redução ``vDedRed``/``vCalcDR`` pelo ajuste de base
+    ``vAjusteBC``/``vCalcAjusteBCISSQN``; a aritmética do ISSQN não muda (design 006 AD-5).
+    """
     valores = _filho_obrigatorio(inf, "valores")
     trib = _filho_obrigatorio(valores, "trib")
     trib_mun = _filho(trib, "tribMun")
     servico = _decimal_obrigatorio(_filho_obrigatorio(valores, "vServPrest"), "vServ")
     incondicionado, condicionado = _descontos(valores)
-    deducao = _deducao(valores, servico)
+    ajuste, campo_ajuste = _ajuste_da_versao(valores, servico, versao)
     reducao, tipo_beneficio = _beneficio_municipal(
-        trib_mun, servico - incondicionado - deducao, infos
+        trib_mun, servico - incondicionado - ajuste, infos
     )
-    base = _arredondar(servico - incondicionado - deducao - reducao)
+    base = _arredondar(servico - incondicionado - ajuste - reducao)
     _conferir_monetario(base, "vBC")
     issqn = (
         None
@@ -400,7 +496,7 @@ def _grupo_valores(inf: ElementTree.Element, infos: InfosEmissao) -> str:
     com_issqn = issqn is not None
     return _grupo(
         "valores",
-        _campo_monetario("vCalcDR", deducao or None)
+        _campo_monetario(campo_ajuste, ajuste or None)
         + _folha("tpBM", tipo_beneficio)
         + _campo_monetario("vCalcBM", reducao or None)
         + _campo_monetario("vBC", base if com_issqn else None)
@@ -493,6 +589,42 @@ def _deducao(valores: ElementTree.Element, servico: Decimal) -> Decimal:
         (
             _decimal(doc, "vDeducaoReducao") or _ZERO
             for doc in _filhos(documentos, "docDedRed")
+        ),
+        _ZERO,
+    )
+
+
+def _ajuste_da_versao(
+    valores: ElementTree.Element, servico: Decimal, versao: str
+) -> tuple[Decimal, str]:
+    """``(valor, nome do campo)``: 1.02 lê ``vAjusteBC``; 1.01/1.00 lê ``vDedRed``."""
+    if versao == "1.02":
+        return _ajuste_issqn(valores, servico), "vCalcAjusteBCISSQN"
+    return _deducao(valores, servico), "vCalcDR"
+
+
+def _ajuste_issqn(valores: ElementTree.Element, servico: Decimal) -> Decimal:
+    """``vCalcAjusteBCISSQN`` 1.02: ``vAjusteBCISSQN``, ``pAjusteBCISSQN`` % ou soma dos documentos.
+
+    Correlato 1.02 de :func:`_deducao` (``vDedRed``/``vCalcDR``): ``TCInfoAjusteBC`` escolhe
+    entre ``pAjusteBCISSQN``/``vAjusteBCISSQN`` e admite ``documentos/docAjusteBC``.
+    """
+    grupo = _filho(valores, "vAjusteBC")
+    if grupo is None:
+        return _ZERO
+    direto = _decimal(grupo, "vAjusteBCISSQN")
+    if direto is not None:
+        return direto
+    percentual = _decimal(grupo, "pAjusteBCISSQN")
+    if percentual is not None:
+        return _arredondar(servico * percentual / _CEM)
+    documentos = _filho(grupo, "documentos")
+    if documentos is None:
+        return _ZERO
+    return sum(
+        (
+            _decimal(doc, "vAjusteAplic") or _ZERO
+            for doc in _filhos(documentos, "docAjusteBC")
         ),
         _ZERO,
     )

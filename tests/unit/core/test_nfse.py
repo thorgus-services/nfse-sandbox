@@ -21,11 +21,13 @@ from nfse_sandbox.core.ids import (
     Chave,
     ChaveDivergente,
     LacunaDvNaoDocumentada,
+    LacunaMapeamentoAlfanumerico,
     Leiaute,
 )
 from nfse_sandbox.core.nfse import (
     ChaveDivergenteDaDps,
     DpsInaptaParaEmissao,
+    EmitenteRepresentante,
     EnderecoEmitente,
     InfosEmissao,
     LeiauteEmissaoNaoSuportado,
@@ -45,6 +47,7 @@ _MUN = "3550308"
 _MUN_OUTRO = "2507507"
 _CNPJ = "11222333000181"
 _CNPJ_OUTRO = "99887766000150"
+_CNPJ_ALFANUMERICO = "12ABC34501DE35"
 _CPF = "12345678901"
 _FUSO = timezone(timedelta(hours=-3))
 _PROCESSADO = datetime(2026, 12, 5, 12, 0, 0, tzinfo=_FUSO)
@@ -86,6 +89,31 @@ def _corpo(
         + numero_nfse
         + ano_mes
         + codigo_numerico
+    )
+
+
+def _corpo_102(
+    *,
+    serie: str = "00001",
+    codigo_aleatorio: str = "0000",
+    municipio: str = _MUN,
+    ambiente: str = "2",
+    tipo_inscricao: str = "2",
+    inscricao: str | None = None,
+    numero_nfse: str = "0000000000100",
+    ano_mes: str = "2612",
+) -> str:
+    """As 49 posições 1.02: ``Série`` (5) + ``Cód.Aleat.`` (4); padrão com DV ``4``."""
+    documento = inscricao or (_CNPJ if tipo_inscricao == "2" else _CPF)
+    return (
+        municipio
+        + ambiente
+        + tipo_inscricao
+        + documento.zfill(14)
+        + numero_nfse
+        + ano_mes
+        + serie
+        + codigo_aleatorio
     )
 
 
@@ -227,12 +255,13 @@ def test_construir_nfse_herda_o_versao_literal_da_dps(versao: str) -> None:
     assert ElementTree.fromstring(xml).tag == f"{_SPED}NFSe"
 
 
-def test_construir_nfse_rejeita_o_leiaute_102_sem_rebaixar() -> None:
-    with pytest.raises(LeiauteEmissaoNaoSuportado) as erro:
-        _nfse(_dps(versao="1.02"))
-    assert erro.value.versao == "1.02"
-    assert "1.02" in str(erro.value)
-    assert not hasattr(erro.value, "codigo")  # o contrato não tem E#### para isso
+def test_construir_nfse_emite_102_com_chave_no_leiaute_v1_02() -> None:
+    corpo = _corpo_102()
+    xml = _nfse(_dps(versao="1.02"), corpo=corpo)
+    assert ElementTree.fromstring(xml).get("versao") == "1.02"
+    identificador = _inf(xml).get("Id")
+    assert identificador == f"NFS{corpo}4"
+    assert Chave.parse(identificador, Leiaute.V1_02).dv_verificado is True
 
 
 @pytest.mark.parametrize("versao", [None, "", "9.99", "1.03"])
@@ -243,9 +272,17 @@ def test_construir_nfse_rejeita_versao_ausente_ou_desconhecida(
         _nfse(_dps(versao=versao))
 
 
-def test_construir_nfse_valida_o_102_antes_de_mexer_na_chave() -> None:
-    with pytest.raises(LeiauteEmissaoNaoSuportado):
+def test_construir_nfse_102_com_corpo_vazio_ainda_falha_na_chave() -> None:
+    with pytest.raises(ChaveDivergente):
         _nfse(_dps(versao="1.02"), corpo="")
+
+
+def test_construir_nfse_102_com_cnpj_alfanumerico_nao_forja_o_dv() -> None:
+    with pytest.raises(LacunaMapeamentoAlfanumerico):
+        _nfse(
+            _dps(versao="1.02", inscricao=_CNPJ_ALFANUMERICO),
+            corpo=_corpo_102(inscricao=_CNPJ_ALFANUMERICO),
+        )
 
 
 # ------------------------------------------------------------------ chave de acesso e Id
@@ -322,6 +359,48 @@ def test_xml_resultante_e_bem_formado_na_sequencia_do_leiaute() -> None:
     xml = _nfse()
     assert _nomes(ElementTree.fromstring(xml)) == ("infNFSe",)
     assert _nomes(_inf(xml)) == _SEQUENCIA_BASICA
+
+
+def test_xml_102_omite_verCalcIBSCBS_e_emitRepres_por_padrao() -> None:
+    xml = _nfse(_dps(versao="1.02"), corpo=_corpo_102())
+    assert _nomes(_inf(xml)) == _SEQUENCIA_BASICA
+    assert _valor(xml, "verCalcIBSCBS") is None
+    assert _valor(xml, "emitRepres") is None
+
+
+def test_xml_102_emite_verCalcIBSCBS_e_emitRepres_quando_informados() -> None:
+    xml = _nfse(
+        _dps(versao="1.02"),
+        corpo=_corpo_102(),
+        ver_calc_ibscbs="1.00",
+        emitente_representante=EmitenteRepresentante(ind_representacao="1", cnpj=_CNPJ),
+    )
+    assert _nomes(_inf(xml)) == (
+        "xLocEmi",
+        "xLocPrestacao",
+        "nNFSe",
+        "xTribNac",
+        "verAplic",
+        "ambGer",
+        "verCalcIBSCBS",
+        "tpEmis",
+        "cStat",
+        "dhProc",
+        "nDFSe",
+        "emit",
+        "emitRepres",
+        "valores",
+        "DPS",
+    )
+    assert _valor(xml, "verCalcIBSCBS") == "1.00"
+    assert _valor(xml, "emitRepres", "indRepresentacao") == "1"
+    assert _valor(xml, "emitRepres", "CNPJ") == _CNPJ
+
+
+def test_verCalcIBSCBS_nao_vaza_para_o_leiaute_101() -> None:
+    xml = _nfse(ver_calc_ibscbs="1.00")
+    assert _valor(xml, "verCalcIBSCBS") is None
+    assert "<verCalcIBSCBS>" not in xml
 
 
 def test_xml_resultante_declara_o_namespace_padrao_sem_prefixo() -> None:
@@ -498,6 +577,46 @@ def test_deducao_compoe_vCalcDR_e_a_base_de_calculo(
 
 
 @pytest.mark.parametrize(
+    "ajuste, vCalcAjuste, base",
+    [
+        (
+            "<vAjusteBC><vAjusteBCISSQN>300.00</vAjusteBCISSQN></vAjusteBC>",
+            "300.00",
+            "700.00",
+        ),
+        (
+            "<vAjusteBC><pAjusteBCISSQN>25.00</pAjusteBCISSQN></vAjusteBC>",
+            "250.00",
+            "750.00",
+        ),
+        (
+            "<vAjusteBC><documentos>"
+            "<docAjusteBC><tpAjusteBC>1</tpAjusteBC><vTotDoc>500.00</vTotDoc>"
+            "<vAjusteAplic>150.00</vAjusteAplic></docAjusteBC>"
+            "<docAjusteBC><tpAjusteBC>1</tpAjusteBC><vTotDoc>400.00</vTotDoc>"
+            "<vAjusteAplic>100.00</vAjusteAplic></docAjusteBC>"
+            "</documentos></vAjusteBC>",
+            "250.00",
+            "750.00",
+        ),
+    ],
+)
+def test_ajuste_de_base_102_compoe_vCalcAjusteBCISSQN_e_a_base(
+    ajuste: str, vCalcAjuste: str, base: str
+) -> None:
+    xml = _nfse(_dps(versao="1.02", deducoes=ajuste), corpo=_corpo_102())
+    assert _valor(xml, "valores", "vCalcAjusteBCISSQN") == vCalcAjuste
+    assert _valor(xml, "valores", "vCalcDR") is None
+    assert _valor(xml, "valores", "vBC") == base
+
+
+def test_regressao_101_continua_emitindo_vCalcDR_e_nao_o_ajuste_102() -> None:
+    xml = _nfse(_dps(deducoes="<vDedRed><vDR>300.00</vDR></vDedRed>"))
+    assert _valor(xml, "valores", "vCalcDR") == "300.00"
+    assert _valor(xml, "valores", "vCalcAjusteBCISSQN") is None
+
+
+@pytest.mark.parametrize(
     "beneficio, tpBM, vCalcBM, base",
     [
         ("<BM><nBM>1</nBM><vRedBCBM>200.00</vRedBCBM></BM>", "3", "200.00", "800.00"),
@@ -604,11 +723,47 @@ def test_infos_e_imutaveis() -> None:
         ("aliquota_aplicada", Decimal("-1.00")),
         ("aliquota_aplicada", "5.00"),
         ("endereco_emitente", "Rua de Teste"),
+        ("ver_calc_ibscbs", " "),
+        ("emitente_representante", "x"),
     ],
 )
 def test_infos_recusa_invariante_violada_na_construcao(campo: str, valor: Any) -> None:
     with pytest.raises((ValueError, TypeError)):
         _infos(**{campo: valor})
+
+
+def test_emitente_representante_aceita_cnpj_alfanumerico() -> None:
+    representante = EmitenteRepresentante(
+        ind_representacao="2", cnpj=_CNPJ_ALFANUMERICO
+    )
+    assert representante.cnpj == _CNPJ_ALFANUMERICO
+    assert representante.cpf is None
+
+
+@pytest.mark.parametrize(
+    "mudanca",
+    [
+        {"ind_representacao": "4", "cnpj": _CNPJ},
+        {"ind_representacao": "1"},
+        {"ind_representacao": "1", "cnpj": _CNPJ, "cpf": _CPF},
+        {"ind_representacao": "1", "cnpj": "123"},
+        {"ind_representacao": "1", "cnpj": "12abc34501de35"},
+        {"ind_representacao": "1", "cpf": "123"},
+        {"ind_representacao": "1", "cpf": "1234567890A"},
+    ],
+)
+def test_emitente_representante_recusa_invariante_violada(
+    mudanca: dict,
+) -> None:
+    with pytest.raises((ValueError, TypeError)):
+        EmitenteRepresentante(**mudanca)
+
+
+def test_emitente_representante_e_imutavel() -> None:
+    representante = EmitenteRepresentante(ind_representacao="1", cnpj=_CNPJ)
+    atributo = "ind_representacao"
+    with pytest.raises(FrozenInstanceError):
+        setattr(representante, atributo, "2")
 
 
 @pytest.mark.parametrize(

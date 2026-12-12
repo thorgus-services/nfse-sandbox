@@ -812,13 +812,28 @@ def test_persistencia_propaga_o_codigo_de_regra_antes_de_qualquer_escrita() -> N
     ]
 
 
-def test_emissao_de_102_para_em_erro_de_leiaute_sem_escrever() -> None:
+def test_emissao_de_102_persiste_nfse_e_dps_com_versao_literal() -> None:
     cenario = _cenario(_dps(versao="1.02"))
 
-    with pytest.raises(nfse_modulo.LeiauteEmissaoNaoSuportado):
+    emitida = _emitir(cenario)
+
+    registro = next(iter(cenario.banco.nfses.values()))
+    dps = next(iter(cenario.banco.dps.values()))
+    assert registro.versao == "1.02"
+    assert dps.versao == "1.02"
+    assert 'versao="1.02"' in registro.xml
+    assert 'versao="1.02"' in dps.xml
+    assert Chave.parse(f"NFS{emitida.chave}", Leiaute.V1_02).dv_verificado
+
+
+def test_emissao_de_102_com_cnpj_alfanumerico_rejeita_sem_persistir() -> None:
+    cenario = _cenario(_dps(versao="1.02", inscricao_prestador=_CNPJ_ALFANUMERICO))
+
+    with pytest.raises(LacunaMapeamentoAlfanumerico):
         _emitir(cenario)
 
-    assert cenario.banco.escritas == []
+    assert cenario.banco.nfses == {}
+    assert cenario.banco.dps == {}
 
 
 def test_id_dps_fora_do_formato_propaga_e0004_antes_de_escrever() -> None:

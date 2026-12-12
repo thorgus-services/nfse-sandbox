@@ -1046,12 +1046,12 @@ class EmitirNfse:
             xml=xml,
             fatos=fatos,
             id_dps=deps.operacao.id_dps_de(fatos.id_dps, fatos.versao),
-            previa=self._dps_previa(fatos.id_dps),
+            previa=self._dps_previa(fatos.id_dps, fatos.versao),
         )
 
-    def _dps_previa(self, identificador: str) -> RegistroDps | None:
+    def _dps_previa(self, identificador: str, versao: str) -> RegistroDps | None:
         return self._deps.dps_consulta.por_id(
-            self._deps.operacao.id_dps_de(identificador)
+            self._deps.operacao.id_dps_de(identificador, versao)
         )
 
     def _conferir(self, recebida: _Recebido) -> Chave | None:

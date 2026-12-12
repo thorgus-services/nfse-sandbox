@@ -1,32 +1,32 @@
 # Current State — Feature 006: Emissão de NFS-e no leiaute 1.02
 - **Active Feature:** `specs/006-emissao-102`
 - **SDD Phase:** implementation
-- **Progress:** 1/5 tasks completed (T01 done)
-- **Last Commit:** `feat(006-emissao-102): compor chave 1.02 (série + código aleatório) [T01]`
-- **Sensor Status:** pre-commit green (lint, typecheck, 831 unit tests)
+- **Progress:** 2/5 tasks completed (T01, T02 done)
+- **Last Commit:** `feat(006-emissao-102): builder version-aware da NFS-e 1.02 [T02]`
+- **Sensor Status:** pre-commit green (lint, format, typecheck, 994 tests)
 
 ## Immediate Next Step
-- `T02 - Builder da NFS-e 1.02 — gate, sequência de infNFSe e valores`
+- `T03 - Borda — rejeitar DV alfanumérico com 400 sem E####`
 
 ## Critical Context (Do Not Forget)
-- `Operacao` agora exige `codigo_aleatorio_da_chave` (4 posições `[0-9A-Z]`), validado no uso
-  por `_exigir_codigo_aleatorio`. Toda construção de `Operacao` precisa fornecê-lo: `app.py`
-  (`_gerador_de_codigos_aleatorios`, numérico 04d), unit `_operacao` e os dois helpers de
-  integração (`_gerador_de_codigo_aleatorio`).
-- `_corpo_da_chave` escolhe o tail por `operacao.leiaute_de(fatos.versao)`:
-  1.01/1.00 → `_corpo_do_leiaute_101` (Cód.Num. 9); 1.02 → `_corpo_do_leiaute_102`
-  (prefixo termina em `serie.zfill(5)`, tail `Cód.Aleat.` 4). Ambos repetem o gerador até o DV
-  fechar (`_TENTATIVAS_CODIGO_NUMERICO` = 32) e capturam **só** `LacunaDvNaoDocumentada`.
-- `LacunaMapeamentoAlfanumerico` (corpo com letras) propaga — não forjar DV (AD-3).
-- Gate 1.02 **ainda fechado**: `exigir_leiaute_de_emissao` continua rejeitando `"1.02"`; o ramo
-  1.02 só é exercitado por chamada direta a `_corpo_da_chave` (T02 abre o gate).
-- Baseline (2026-12-11) fixed dual-layout validation; `core/nfse.py` still restricts emission to
-  `1.00`/`1.01` (`LeiauteEmissaoNaoSuportado`) — T02 opens the gate to `1.02`.
-- Design decisions (AD-1..AD-6) in `specs/006-emissao-102/design.md`; tasks are self-contained in
-  `specs/006-emissao-102/tasks.md` — each task's `Files:`/`Acceptance:` carry all needed detail.
-- AD-3 (non-negotiable): never forge the alphanumeric→numeric DV mapping — 1.02 bodies with letters
-  are rejected as `LacunaMapeamentoAlfanumerico` → 400 `EMISSAO_INVALIDA` (no `E####`).
-- AD-4: NFS-e-level `IBSCBS`/`verCalcIBSCBS` (calculator output) are NOT generated; DPS-level
-  RTC/IBS-CBS is preserved via the embedded DPS. `emitRepres`/`verCalcIBSCBS` only when
-  `InfosEmissao` loads them.
-- 1.02 key/Id: `Série da DPS(5) + Cód.Aleat.(4) alfanumérico`; CNPJ tipo C `[0-9A-Z]{14}`.
+- `core/nfse.py` agora é version-aware: `_VERSOES_DE_EMISSAO` = `{1.00,1.01,1.02}` e
+  `_LEIAUTE_DE_EMISSAO_POR_VERSAO` escolhe `V1_01`/`V1_02`. `exigir_leiaute_de_emissao` só
+  rejeita versão **desconhecida**; 1.02 passa e gera NFS-e 1.02.
+- Novos campos de `InfosEmissao`: `ver_calc_ibscbs` (só sai no 1.02; gated em `_cabecalho`) e
+  `emitente_representante: EmitenteRepresentante | None` (grupo `emitRepres` entre `emit` e
+  `valores`). Composition root não os alimenta → omitidos na produção do simulador.
+- `_grupo_valores(inf, infos, versao)` delega a `_ajuste_da_versao`: 1.02 lê `valores/vAjusteBC`
+  (`vAjusteBCISSQN`, `pAjusteBCISSQN` % sobre `vServ`, ou soma `documentos/docAjusteBC/vAjusteAplic`)
+  e emite `vCalcAjusteBCISSQN`; 1.01/1.00 continua `vDedRed`/`vCalcDR`. Aritmética do ISSQN igual.
+- `EmitenteRepresentante`: `ind_representacao ∈ {1,2,3}` + exatamente um de `cnpj`
+  (`[0-9A-Z]{14}`) e `cpf` (`[0-9]{11}`).
+- **Fix latente de 1.02 em `use_cases._dps_previa`:** agora recebe `fatos.versao` (antes só o
+  Id, que caía no leiaute 1.01 e recusava CNPJ alfanumérico antes da composição da chave).
+- 1.02 com CNPJ alfanumérico: `LacunaMapeamentoAlfanumerico` propaga **depois** de
+  `proximo_nsu` (o NSU é alocado, mas nada é persistido) — o 400 sem `E####` é a T03.
+- AD-3 (não negociável): nunca forjar o DV alfanumérico; AD-4: `IBSCBS`/`verCalcIBSCBS` da NFS-e
+  não são gerados (calculadora é roadmap).
+- `tests/integration/test_app.py` (~l.321) ainda usa `LeiauteEmissaoNaoSuportado("1.02")`;
+  a T03 troca por `"9.99"` (1.02 deixou de ser rejeitada).
+- Design decisions (AD-1..AD-6) em `specs/006-emissao-102/design.md`; tasks são autossuficientes
+  em `specs/006-emissao-102/tasks.md` (cada `Files:`/`Acceptance:` carrega o detalhe).
