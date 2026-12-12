@@ -1,20 +1,17 @@
 # Current State
 - **Active Feature:** `specs/005-api` — Camada de API do Simulador
 - **SDD Phase:** `implementation`
-- **Progress:** 16/16 tasks completed (T01–T16) — implementação encerrada, PR pendente
+- **Progress:** 16/16 tasks completed (T01–T16) — implementação encerrada, **PR #9 aberto**
 - **Last Commit:** T16 — boundary de importação revalidado e verificação final:
   `tests/unit/core/test_import_boundary.py` (estendido), `tests/unit/api/test_import_boundary.py`
   (novo) e `pyproject.toml` (`--import-mode=importlib`).
 
 ## Immediate Next Step
 Todos os 16 tasks estão `- [x]` e os 11 critérios globais do `spec.md` foram marcados.
-Não há próximo task de implementação. Falta apenas a etapa externa do playbook:
+A feature está completa e o PR está aberto para revisão:
 
-1. `git push -u origin feat/005-api`
-2. `gh pr create --base main --head feat/005-api --title "feat(api): camada HTTP do simulador"`
-   com **Objective** (spec.md §1), **Completed Tasks** (tasks.md), **Verification Evidence**
-   (`uv run task check` → 967 passed; pre-commit/pre-push com zero erros) e **Known Risks**.
-3. Após o merge, rodar **`retro`** para destilar lições e resetar o estado ativo.
+1. **PR #9** — https://github.com/thorgus-services/nfse-sandbox/pull/9 (`feat/005-api` → `main`).
+2. Após o merge, rodar **`retro`** para destilar lições e resetar o estado ativo.
 
 ## Changes in This Cycle (T16 — boundary + verificação final)
 - **`tests/unit/core/test_import_boundary.py`:** `_MODULOS_API` fecha a whitelist de `api/`
