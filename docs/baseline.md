@@ -138,6 +138,24 @@ Consequência explícita exigida pela spec: **`core/ids.py` precisa aceitar dois
   1.02 gerada com corpo 1.01 falha na validação.
 - Suportar 1.02 em emissão é custo de fases posteriores; este baseline apenas fixa que o caminho
   1.02 **não pode** ser tratado como 1.01.
+- **AD-3 — DV alfanumérico: rejeitar, não forjar.** Para corpo 1.02 **somente numérico**
+  (CNPJ numérico + `Cód.Aleat.` numérico) aplica-se o módulo 11 já verificado (§3.1;
+  `docs/notas-implementacao.md` §7.1). Para corpo 1.02 **com letras**, o mapeamento
+  alfanumérico→numérico do DV **não tem regra escrita** — as fontes só nomeiam "representação
+  numérica" (`LEIAUTE DPS_NFS-e 1.02`!I5; `tiposSimples_v1.02.xsd`:37–40). A hipótese
+  "documentada e marcada como não verificada" (baseline §3.1) fica explicitamente **fora** deste
+  ciclo: o simulador **rejeita a emissão** (`LacunaMapeamentoAlfanumerico` → 400 sem `E####`,
+  detalhe no `complemento`) em vez de inventar um DV que "parece válido". Não é regra oficial —
+  é decisão de implementação.
+- **AD-4 — amplitude dos grupos RTC/IBS-CBS.** `finNFSe`, `indDest`/`dest`, o grupo `IBSCBS`
+  **declarado** da DPS, `vAjusteBC` e `nDUIMP`/`nDUE` são **preservados via DPS embutida**
+  (vivem dentro de `infDPS`, que o builder embute verbatim com a assinatura do cliente). Já o
+  grupo `IBSCBS` da NFS-e (`TCRTCIBSCBS`, "informações geradas pelo sistema") e
+  `verCalcIBSCBS` **não são gerados** pelo simulador — produzi-los exigiria a calculadora
+  nacional de IBS/CBS, que permanece no roadmap (§6, item 4); uma NFS-e 1.02 sem esses
+  elementos é válida contra `xsd/1.02/`. `emitRepres`/`verCalcIBSCBS` só são emitidos quando
+  `InfosEmissao` os carrega (capacidade de round-trip, omitidos por padrão). Também é decisão
+  de escopo, não regra oficial.
 
 ## 4. Revisão do contrato (`docs/nfse-nacional-simulador.openapi.yaml`)
 

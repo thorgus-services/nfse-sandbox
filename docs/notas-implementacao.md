@@ -444,6 +444,12 @@ A NT 009 v1.02 **não contém** a regra do DV (zero ocorrências de "módulo" ou
 regras de validação vivem. **Baixado e inspecionado na T02/T04 da feature 003** — o
 resultado (módulo 11 confirmado, sem pesos/clamp/mapeamento) está em §7.3 e em `docs/baseline.md`.
 
+Decisão de implementação (feature 006): o simulador **rejeita** uma emissão 1.02 com **letras**
+no corpo da chave (400 sem `E####`) em vez de fabricar o DV alfanumérico — o mapeamento
+"ASCII − 48" citado em fontes de terceiros (§1.5) não é norma oficial; ver `docs/baseline.md`
+§3.5 (AD-3) e as fontes que só nomeiam "representação numérica" (`LEIAUTE DPS_NFS-e 1.02`!I5;
+`tiposSimples_v1.02.xsd`:37–40).
+
 ## 7. Questões em aberto e notas de verificação
 
 ### 7.1 Vetor real de validação (DANFSe)
