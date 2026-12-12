@@ -4,10 +4,10 @@
 
 ## Architecture & Conventions
 - Official material in `docs/official/` must stay byte-identical: keep `docs/official/** -text` in `.gitattributes` (global `core.autocrlf=input` silently normalizes CRLF in git blobs). Verify with `git show :<path> | cmp - <source>`, not just the working tree.
-- `PLANO.md` is local-only (gitignored, stripped from history): never commit or push it; public docs reference `specs/`. It dissolves into specs at the end of implementation.
+- `PLANO.md` is local-only (gitignored, stripped from history): never commit or push it; public docs reference `specs/`. It dissolves into specs at the end of implementation. Specs and committed docs must be self-contained — never cite `PLANO.md` or its phase numbers.
 - No `QWEN.md`/`CLAUDE.md` aliases at root: agents read `AGENTS.md` natively; `cli.mjs init` must not recreate them.
 - Embed signed XML by copying the original text (minus the `<?xml …?>` declaration), never by re-serializing with `xml.etree`: reparsing changes prefixes/attribute order and breaks the client's `ds:Signature`.
-- In `api/models.py`, a pydantic field named like a module-level `Literal` alias shadows it in the class namespace and crashes at import; annotate with a private alias (`_EventoAdn = TipoEvento`) while keeping the contract casing on the field.
+- In `api/models.py`, a pydantic field named like a module-level `Literal` alias shadows it in the class namespace and crashes at import; annotate with a private alias (`_EventoAdn = TipoEvento`) while keeping the contract casing on the field. Feeding a core `str` DTO into a `Literal` field is a `ty` error — build a plain dict and call `Model.model_validate(...)` instead of `cast`.
 
 ## Git & Workflow
 - `main` on `origin` is protected (direct push rejected). Never commit or push to `main`: create the feature branch `<type>/<NNN-slug>` at `spec` time and open a Pull Request against `main` once all feature tasks are verified.
@@ -19,7 +19,7 @@
 - Register sensors only when their targets exist: pytest on an empty dir exits 5 and blocks hooks. Integration/XSD-example sensors enter in phases 3–6; until then pre-push = `uv run task check`.
 - Simulator-contract examples are not test vectors: the 50-digit `chave` in the OpenAPI is well-formed but carries a placeholder (invalid) DV. Derive test vectors from a real exported document (DANFSe) or from the official rule — never from inline contract examples.
 - signxml still checks certificate `notBefore`/`notAfter` even when `x509_cert=PEM` skips chain validation: generate long-lived test certs (e.g. 2020–2100) so signature tests pass regardless of the clock.
-- `check --stage=pre-commit` reads the **staged index**: `git add` `tasks.md`, `progress.md` and the checked ACs in `spec.md` before running it, or it reports stale state.
+- `check --stage=pre-commit` reads the **staged index**: `git add` `tasks.md`, `progress.md` and the checked ACs in `spec.md` before running it, or it reports stale state. Only `.harness/`, `specs/` and `AGENTS.md`/`QWEN.md`/`CLAUDE.md` count as harness meta, so a code-only `chore` still needs `progress.md` staged in the same index.
 - pytest 9 aborts collection when two test files share a basename in different directories; keep `--import-mode=importlib` in `addopts` for such layouts.
 - The import-boundary test compares the exact importer set (`_EXCLUSIVOS`): a new module importing FastAPI/pydantic/sqlite3/lxml/signxml/cryptography outside the table fails by design — update it only together with the architecture decision.
 - `ruff check` green ≠ `ruff format` clean (there is no format gate): format touched files and verify with `ruff format --check`; a repo-wide sweep belongs in its own `chore:` commit.
