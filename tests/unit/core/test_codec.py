@@ -2,6 +2,7 @@
 
 import base64
 import gzip
+from typing import cast
 
 import pytest
 
@@ -10,6 +11,7 @@ from nfse_sandbox.core.codec import (
     PrefixoNamespaceInvalido,
     XmlForaDeUtf8,
     XmlMalformado,
+    codificar,
     decodificar,
 )
 
@@ -39,7 +41,10 @@ XML_COM_PREFIXO_NAO_SANCIONADO = (
 
 
 def _payload(xml: str) -> str:
-    return base64.b64encode(gzip.compress(xml.encode("utf-8"))).decode("ascii")
+    # mtime=0 explícito: sem isso o cabeçalho gzip pode embutir o relógio e a
+    # simetria codificar(decodificar(payload)) == payload deixaria de ser bytes a
+    # bytes.
+    return base64.b64encode(gzip.compress(xml.encode("utf-8"), mtime=0)).decode("ascii")
 
 
 def test_decodificar_roundtrip_devolve_o_xml():
@@ -99,3 +104,53 @@ def test_prefixo_de_namespace_nao_sancionado_carrega_e1228():
         decodificar(_payload(XML_COM_PREFIXO_NAO_SANCIONADO))
     assert erro.value.codigo == "E1228"
     assert erro.value.prefixos == ("ns1",)
+
+
+# codificar: lado de escrita (nfseXmlGZipB64/eventoXmlGZipB64/ArquivoXml).
+
+
+def test_codificar_roundtrip_devolve_o_mesmo_xml():
+    assert decodificar(codificar(XML_101)) == XML_101
+
+
+def test_codificar_roundtrip_preserva_o_prefixo_ds_do_xmldsig():
+    assert decodificar(codificar(XML_COM_DS)) == XML_COM_DS
+
+
+def test_codificar_roundtrip_preserva_texto_acentuado():
+    xml = (
+        '<DPS xmlns="http://www.sped.fazenda.gov.br/nfse" versao="1.01">'
+        "<municipio>São Paulo — SP</municipio>"
+        "</DPS>"
+    )
+    assert decodificar(codificar(xml)) == xml
+
+
+def test_codificar_produz_base64_de_gzip_na_ordem_do_contrato():
+    compactado = base64.b64decode(codificar(XML_101), validate=True)
+    assert gzip.decompress(compactado).decode("utf-8") == XML_101
+
+
+def test_codificar_e_deterministico_e_produz_linha_unica():
+    payload = codificar(XML_101)
+    assert payload == codificar(XML_101)
+    assert not any(caractere in payload for caractere in ("\n", " "))
+
+
+def test_codificar_e_decodificar_sao_simetricos_no_payload_canonico():
+    payload = _payload(XML_101)
+    assert codificar(decodificar(payload)) == payload
+
+
+@pytest.mark.parametrize("entrada", [b"<DPS/>", None, 1, ["<DPS/>"]])
+def test_codificar_rejeita_entrada_que_nao_e_str(entrada: object):
+    with pytest.raises(TypeError) as erro:
+        codificar(cast("str", entrada))
+    assert "xml deve ser str" in str(erro.value)
+
+
+def test_codificar_nao_revalida_o_xml_pois_quem_valida_e_a_leitura():
+    # A escrita é a inversa exata; E1226/E1228 permanecem no lado da leitura.
+    with pytest.raises(PrefixoNamespaceInvalido) as erro:
+        decodificar(codificar(XML_COM_PREFIXO_NAO_SANCIONADO))
+    assert erro.value.codigo == "E1228"
