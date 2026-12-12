@@ -5,7 +5,7 @@
 
 ## Tasks
 
-- [ ] **T01:** Catálogo e tradutor único de erros `E####` — `errors.py`
+- [x] **T01:** Catálogo e tradutor único de erros `E####` — `errors.py`
   - **Files:** `src/nfse_sandbox/errors.py`, `tests/unit/test_errors.py`
   - **Acceptance:**
     - Módulo-raiz (não importado pelo `core`) com a tabela `codigo → (status HTTP, shape de
