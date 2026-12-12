@@ -357,9 +357,31 @@ flowchart LR
 | `E2220` `E2230` `E2240` `E2241` | ADN | 404 | idem com `NENHUM_DOCUMENTO_LOCALIZADO` |
 | `E999` | ADN | 400 | `LoteDistribuicao...` |
 
-- **Descrição oficial por código:** preenchida na implementaçeão citando `Contrato:<linha>` e os
-  anexos; `errors.py` é quem possui o texto (o core só carrega o `codigo`). Fallback:
-  domínio fora dos 39 → 500 (Sefin) / `E999` (ADN), sem forjar código.
+- **Descrição oficial por código (entregue em T01):** `errors.py` possui o texto oficial de cada
+  código e cita a fonte em `fonte` (o core só carrega o `codigo`):
+  - Sefin — mensagem oficial do **Anexo I/II v1.02** (coluna à direita do código):
+    `RN_RECEP_DPS!G*`, `RN DPS_NFS-e 1.02!I*`, `RN_RECEP_PED.REG.EVENTO!G*`,
+    `RN EVENTO_PED.REG.EVENTO!I*`. `E9996` vem do **Anexo I 1.01** (`RN DPS_NFS-e!I157`): foi
+    retirado dos anexos 1.02 e permanece como código do simulador.
+  - ADN — tabela oficial de erros de `docs/official/swagger/adn-contribuinte.json`
+    (`info.description`), que também fixa os HTTP (`E999` = **400**, não 500).
+  - As citações v1.01 `!D7`/`!D170` não resolvem na pasta de trabalho 1.02 (abas renomeadas); as
+    coordenadas acima foram revalidadas célula a célula (código na célula à esquerda, mensagem
+    na citada) para os 39 códigos.
+- **Tabela código × contexto explícita (sem status padrão):** cada entrada declara todos os pares
+  válidos. Os códigos de recepção (`E1225`/`E1226`/`E1228`/`E1229`/`E1235`) e `E0717` valem também
+  para evento — o Anexo II repete a tabela em `RN_RECEP_PED.REG.EVENTO`; `E0718` só emissão (sem
+  linha no Anexo II); `E1209` = 403 (emitir) / 401 (consultas e evento). Fallback: código fora dos
+  39 **ou** num contexto não declarado → 500 (Sefin, preservando o código original) / `E999`
+  (ADN), sem remapear nem forjar código. A montagem da tabela recusa status que o contrato não
+  declara para o contexto (`EMISSAO` 400/403/500, `CONSULTA` 400/401/403/404, `EVENTO`
+  400/401/404/422, `ADN` 400/404).
+- **Status sem código `E####` (`resposta_sem_codigo`):** `consultar_nfse` 400/401/403/404,
+  `consultar_dps`/`verificar_dps` 400/404 e `consultar_evento` 401/404/422 não têm código no
+  contrato nem no swagger oficial. `errors.py` guarda o texto oficial de cada um (`SEM_CODIGO`,
+  citado por `operationId` do swagger Sefin) e monta o corpo do contexto **omitindo** `codigo`
+  (o schema não o exige); o detalhe levantado pelo core vai em `complemento`. O ADN não tem status
+  sem código — ali tudo passa por `traduzir_erro`.
 
 ### 3.6 `config.py`, `app.py`, `__main__.py`
 
