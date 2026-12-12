@@ -57,7 +57,7 @@
       `codificar` rejeita entrada não-`str`; permanece sem I/O e sem terceiros (boundary intacto).
     - Teste unitário do roundtrip e da simetria; nenhuma regressão nos códigos `E1225`–`E1229`.
 
-- [ ] **T05:** Regras `E####` determinísticas — `core/rules.py`
+- [x] **T05:** Regras `E####` determinísticas — `core/rules.py`
   - **Files:** `src/nfse_sandbox/core/rules.py`, `tests/unit/core/test_rules.py`
   - **Acceptance:**
     - Funções puras stdlib (`xml.etree`) que recebem o XML da DPS/pedido (texto), o ator e a
