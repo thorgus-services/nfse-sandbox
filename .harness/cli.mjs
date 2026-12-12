@@ -24,6 +24,62 @@ function getOutput(cmd) {
   return execSync(cmd, { encoding: 'utf8' }).trim();
 }
 
+function toStr(value) {
+  return value == null ? '' : String(value);
+}
+
+function isProgressLine(line) {
+  return /^\s*[.FEsx]+\s*(\[\s*\d+%\]\s*)?$/.test(line);
+}
+
+function isNoiseLine(line) {
+  return /(^|[/\\])(\.venv|site-packages|node_modules|__pycache__)([/\\]|$)/.test(line);
+}
+
+// Keep sensor output out of the LLM context: on success print only the tail
+// summary (e.g. "N passed in 1.2s"); on failure print a trimmed, dependency-free
+// excerpt so tracebacks don't flood the agent's context window.
+function summarizeSensorOutput(output, { onFailure = false } = {}) {
+  const lines = (output || '')
+    .split(/\r?\n/)
+    .map((line) => line.trimEnd())
+    .filter((line) => line.trim() !== '' && !isProgressLine(line) && !isNoiseLine(line));
+
+  const total = lines.length;
+  const limit = onFailure ? 40 : 5;
+  if (total <= limit) return lines.join('\n');
+
+  const head = onFailure ? 8 : 0;
+  const tail = limit - head;
+  const omitted = total - head - tail;
+  const base = onFailure ? lines.slice(0, head).concat(lines.slice(-tail)) : lines.slice(-tail);
+  if (onFailure && omitted > 0) {
+    base.splice(head, 0, `… ${omitted} filtered lines omitted (rerun the command directly for full output) …`);
+  }
+  return base.join('\n');
+}
+
+function runSensor(cmd, stage) {
+  console.log(`▶ Running: ${cmd}`);
+  try {
+    const output = execSync(cmd, {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+      maxBuffer: 8 * 1024 * 1024,
+    });
+    console.log(`✅ [${stage}] passed: ${cmd}`);
+    const summary = summarizeSensorOutput(output);
+    if (summary) process.stdout.write(`${summary}\n`);
+  } catch (err) {
+    const output = `${toStr(err.stdout)}\n${toStr(err.stderr)}`;
+    console.error(`❌ Sensor failed [${stage}] on command: ${cmd} (exit ${err.status ?? 'unknown'})`);
+    const summary = summarizeSensorOutput(output, { onFailure: true });
+    if (summary) console.error(summary);
+    console.error('ℹ️ Rerun the command above directly to see the full, untrimmed output.');
+    process.exit(1);
+  }
+}
+
 function loadConfig() {
   if (!fs.existsSync(CONFIG_PATH)) {
     return {
@@ -219,12 +275,7 @@ function runChecks(stage) {
   }
 
   for (const cmd of commands) {
-    try {
-      run(cmd);
-    } catch {
-      console.error(`❌ Sensor failed [${stage}] on command: ${cmd}`);
-      process.exit(1);
-    }
+    runSensor(cmd, stage);
   }
 
   console.log(`✅ All [${stage}] sensors passed.`);

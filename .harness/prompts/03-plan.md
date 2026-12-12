@@ -11,6 +11,7 @@ Follow these steps in exact order:
 
 2. **Generate `tasks.md`:**
    - Break the implementation into atomic tasks (`T01`, `T02`, ...). Each task must be small enough to be coded, tested, and committed within **a single clean context window**.
+   - Make each task **self-contained**: its `Files:`/`Acceptance:` lines must carry enough detail to implement without re-reading `spec.md`/`design.md` (the `next` playbook reads only the task entry). Embed any design decision the task depends on directly in those fields.
    - Write `<activeFeatureDir>/tasks.md` strictly following `.harness/templates/tasks.md` (all checkboxes `- [ ]`).
 
 3. **Initialize Execution Handover:**
