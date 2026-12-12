@@ -130,3 +130,18 @@ def test_build_chave_102_com_letras_nao_inventa_dv():
     corpo = "355030812" + "12ABC340001991" + "0" * 22 + "A1B2"
     with pytest.raises(LacunaMapeamentoAlfanumerico):
         Chave.build(corpo, Leiaute.V1_02)
+
+
+def test_municipio_sao_as_sete_primeiras_posicoes_do_corpo():
+    """A distribuição e as regras de evento resolvem a parametrização por essas posições."""
+    chave = Chave.build("355030812" + "0" * 40, Leiaute.V1_01)
+
+    assert chave.municipio == "3550308"
+    assert chave.corpo.startswith(chave.municipio)
+
+
+def test_municipio_de_chave_102_vem_do_mesmo_bloco():
+    """A chave 1.02 também começa no Cód.Mun., mesmo com o DV não verificável."""
+    chave = Chave.parse(CHAVE_102_ALFANUMERICA, Leiaute.V1_02)
+
+    assert chave.municipio == CHAVE_102_ALFANUMERICA.removeprefix("NFS")[:7]

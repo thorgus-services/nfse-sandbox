@@ -33,6 +33,10 @@ Código                  Condição (resumo da fonte)                           
 ``E0812``               autor do pedido ≠ base do CNPJ do certificado                Anexo II 1.02!D27 ("Verificar apenas o CNPJ base")
 ``E0822``               cancelamento fora do prazo do município                      Anexo II 1.02!D33 (cenário configurável)
 ``E0823``               cancelamento acima do valor permitido pelo município         Anexo II 1.02!D34 (cenário configurável)
+``E2241``               chave de acesso não referencia o solicitante                 Contrato:604; SwaggerADN (tabela de erros)
+``E2243``               ``cnpjConsulta`` sem o mesmo CNPJ base do certificado        Contrato:539; SwaggerADN (tabela de erros)
+``E2244``               ``cnpjConsulta`` e ``cpfConsulta`` juntos                    Contrato:541; SwaggerADN (tabela de erros)
+``E2245``               inscrição de terceiro sem procuração                         Contrato:543; SwaggerADN (tabela de erros)
 ======================  ==========================================================  =======================================
 
 Leituras de simulação (a fonte nomeia a regra sem fixar o parâmetro, então o código decide e
@@ -54,6 +58,18 @@ registra onde decidiu):
   têm base de 8 para comparar.
 - ``E0625`` lê a aderência do convênio do município emissor: o dataset curado não modela
   divergência entre município emissor e de incidência.
+- Autorização de consulta (``E2241``/``E2243``/``E2245``): a fonte fixa *"mesmo CNPJ base"* e
+  *"exige procuração"*, mas o simulador não tem dataset de procuração (design 005 §1.4) — toda
+  consulta autorizada pela base de 8 posições de CNPJ é aceita como ``CnpjBase`` e o ``CPF`` é
+  comparado por igualdade exata, porque 11 posições não têm base.
+- ``E2246``/``E2247`` (DV do CNPJ/CPF informado na consulta) **não são implementados**: nenhuma
+  fonte do corpus define o algoritmo desses DVs (as notas §3.2 só validam empiricamente o DV da
+  chave). Levantar ``codigo`` sem fonte seria forjar regra, então a forma da inscrição é o que se
+  compara.
+- Acesso a documento já localizado na Sefin ("o titular do certificado não é ator da NFS-e")
+  não tem ``codigo`` no contrato — só status 403/401 com texto próprio
+  (``SwaggerSefin:NFSe_Get``/``:Eventos_Get``). Por isso :class:`AcessoDeTerceiro` carrega a
+  rejeição **sem** ``codigo`` e cabe à borda escolher o status.
 """
 
 from __future__ import annotations
@@ -114,6 +130,10 @@ _CODIGOS_TRIBUTACAO_ISENTOS: Final = frozenset(
 # Cancelamento (Anexo II, `TIPO EVENTOS DE NFSe`): os únicos tipos com prazo e valor
 # parametrizados — e os únicos que o simulador gera.
 _CODIGOS_CANCELAMENTO: Final = frozenset({"101101", "105102"})
+# ``TipoConsultaDistribuicao`` (Contrato:1549): como a consulta do ADN foi autorizada.
+# ``Procuracao`` não é produzido — o simulador não modela procuração (design 005 §1.4).
+_CONSULTA_CERTIFICADO: Final = "InscricaoCertificado"
+_CONSULTA_CNPJ_BASE: Final = "CnpjBase"
 
 _CEM: Final = Decimal(100)
 _CENTAVO: Final = Decimal("0.01")
@@ -360,6 +380,73 @@ class ValorAcimaDoLimiteDeCancelamento(RejeicaoDeRegra):
         )
 
 
+class CnpjECpfNaConsulta(RejeicaoDeRegra):
+    """E2244 — os dois parâmetros de consulta informados juntos (Contrato:541)."""
+
+    codigo = "E2244"
+
+    def __init__(self) -> None:
+        super().__init__(
+            "somente um dos campos cnpjConsulta ou cpfConsulta deve ser preenchido"
+        )
+
+
+class CnpjBaseDivergente(RejeicaoDeRegra):
+    """E2243 — o CNPJ consultado não tem a base do contribuinte solicitante (Contrato:539)."""
+
+    codigo = "E2243"
+
+    def __init__(self, cnpj_consulta: str, inscricao: str) -> None:
+        self.cnpj_consulta = cnpj_consulta
+        self.inscricao = inscricao
+        super().__init__(
+            f"CNPJ consultado {cnpj_consulta} não tem a base de {inscricao}"
+        )
+
+
+class ProcuracaoInexistente(RejeicaoDeRegra):
+    """E2245 — consulta a inscrição de terceiro sem procuração registrada (Contrato:543)."""
+
+    codigo = "E2245"
+
+    def __init__(self, inscricao_consultada: str, inscricao: str) -> None:
+        self.inscricao_consultada = inscricao_consultada
+        self.inscricao = inscricao
+        super().__init__(
+            f"não há procuração da inscrição {inscricao_consultada} "
+            f"para a inscrição {inscricao}"
+        )
+
+
+class ChaveNaoReferenciaSolicitante(RejeicaoDeRegra):
+    """E2241 — a chave consultada não referencia o contribuinte solicitante (Contrato:604)."""
+
+    codigo = "E2241"
+
+    def __init__(self, inscricao: str, documento: str) -> None:
+        self.inscricao = inscricao
+        self.documento = documento
+        super().__init__(
+            f"a inscrição da NFS-e {inscricao} não referencia o solicitante {documento}"
+        )
+
+
+class AcessoDeTerceiro(ValueError):
+    """Titular do certificado que consulta não é ator do documento localizado.
+
+    Sem ``codigo`` de propósito: a Sefin declara o status (403 na NFS-e, 401 nos eventos) e o
+    texto oficial, mas nenhum ``E####`` (``SwaggerSefin:NFSe_Get``/``:Eventos_Get``) — a borda
+    traduz com ``errors.resposta_sem_codigo``.
+    """
+
+    def __init__(self, inscricao: str, documento: str) -> None:
+        self.inscricao = inscricao
+        self.documento = documento
+        super().__init__(
+            f"o documento é da inscrição {inscricao} e o certificado é de {documento}"
+        )
+
+
 # ------------------------------------------------------------------------- entradas frozen
 def _exigir_texto(valor: str, campo: str) -> None:
     if not isinstance(valor, str) or not valor.strip():
@@ -486,7 +573,13 @@ class ValoresIssqn:
 # ----------------------------------------------------------------------------- projeções
 @dataclass(frozen=True)
 class FatosDps:
-    """Campos da DPS que as regras consultam — projeção do documento, não o documento."""
+    """Campos da DPS que as regras consultam — projeção do documento, não o documento.
+
+    ``chave_substituida`` é o único campo lido pela orquestração e não por uma regra: a DPS com
+    ``infDPS/subst`` faz o simulador emitir também o evento ``105102`` (design 005 §1.6). É texto
+    bruto de ``chSubstda`` — a conferência de DV pertence a ``core/ids.py``, que a faz em
+    ``E0042``.
+    """
 
     versao: str
     id_dps: str
@@ -512,6 +605,7 @@ class FatosDps:
     aliquota: Decimal | None
     beneficio_numero: str | None
     valores_issqn: ValoresIssqn | None
+    chave_substituida: str | None = None
 
 
 @dataclass(frozen=True)
@@ -695,7 +789,14 @@ def fatos_da_dps(xml: str) -> FatosDps:
         aliquota=_decimal(trib_mun, "pAliq") if trib_mun is not None else None,
         beneficio_numero=_texto(bm, "nBM") if bm is not None else None,
         valores_issqn=_valores_issqn(_grupo_valores_issqn(raiz)),
+        chave_substituida=_chave_substituida_da_dps(inf),
     )
+
+
+def _chave_substituida_da_dps(inf: ElementTree.Element) -> str | None:
+    """``infDPS/subst/chSubstda`` como texto, sem conferir DV — a conferência é de ``ids``."""
+    subst = _filho(inf, "subst")
+    return None if subst is None else _texto(subst, "chSubstda")
 
 
 def fatos_do_pedido_evento(xml: str) -> FatosPedidoEvento:
@@ -915,3 +1016,71 @@ def _conferir_valor_cancelamento(nfse: _NfseDoEvento, cena: CenarioEvento) -> No
     if limite is None or nfse.valor <= limite:
         return
     raise ValorAcimaDoLimiteDeCancelamento(nfse.valor, limite)
+
+
+# ------------------------------------------------------------------ autorização de consulta
+def _mesmo_contribuinte(documento: str, ator: Ator) -> bool:
+    """Base de 8 posições para CNPJ, igualdade exata para CPF (a mesma leitura do ``E0812``)."""
+    if len(documento) != len(ator.documento):
+        return False
+    if len(documento) == _LARGURA_CNPJ:
+        return documento[:_LARGURA_BASE_CNPJ] == ator.base
+    return documento == ator.documento
+
+
+@dataclass(frozen=True)
+class InscricaoAutorizada:
+    """Inscrição cuja sequência de NSU o ADN pode ler, e o ``TipoConsulta`` que a autoriza."""
+
+    inscricao: str
+    tipo_consulta: str
+
+    def __post_init__(self) -> None:
+        _exigir_texto(self.inscricao, "inscricao")
+        permitidos = (_CONSULTA_CERTIFICADO, _CONSULTA_CNPJ_BASE)
+        if self.tipo_consulta not in permitidos:
+            raise ValueError(f"tipo_consulta de distribuição inesperado: {self.tipo_consulta!r}")
+
+
+def autorizar_distribuicao(
+    ator: Ator, cnpj_consulta: str | None, cpf_consulta: str | None
+) -> InscricaoAutorizada:
+    """Resolve a inscrição consultada pelo ADN (Contrato:437–457).
+
+    Sem parâmetro de consulta vale o titular do certificado; com CNPJ de mesma base vale o
+    estabelecimento consultado (``CnpjBase``); inscrição de terceiro exigiria procuração, que o
+    simulador não modela — ``Procuracao`` nunca é devolvido como ``tipo_consulta``.
+    """
+    if cnpj_consulta is not None and cpf_consulta is not None:
+        raise CnpjECpfNaConsulta()
+    if cnpj_consulta is not None:
+        return _autorizar_por_cnpj(ator, cnpj_consulta)
+    if cpf_consulta is not None:
+        return _autorizar_por_cpf(ator, cpf_consulta)
+    return InscricaoAutorizada(ator.documento, _CONSULTA_CERTIFICADO)
+
+
+def _autorizar_por_cnpj(ator: Ator, cnpj_consulta: str) -> InscricaoAutorizada:
+    if cnpj_consulta == ator.documento:
+        return InscricaoAutorizada(cnpj_consulta, _CONSULTA_CERTIFICADO)
+    if not _mesmo_contribuinte(cnpj_consulta, ator):
+        raise CnpjBaseDivergente(cnpj_consulta, ator.documento)
+    return InscricaoAutorizada(cnpj_consulta, _CONSULTA_CNPJ_BASE)
+
+
+def _autorizar_por_cpf(ator: Ator, cpf_consulta: str) -> InscricaoAutorizada:
+    if not _mesmo_contribuinte(cpf_consulta, ator):
+        raise ProcuracaoInexistente(cpf_consulta, ator.documento)
+    return InscricaoAutorizada(cpf_consulta, _CONSULTA_CERTIFICADO)
+
+
+def conferir_referencia_da_chave(ator: Ator, inscricao: str) -> None:
+    """E2241 — a distribuição por chave só entrega nota que referencia o solicitante."""
+    if not _mesmo_contribuinte(inscricao, ator):
+        raise ChaveNaoReferenciaSolicitante(inscricao, ator.documento)
+
+
+def conferir_titularidade_da_consulta(ator: Ator, inscricao: str) -> None:
+    """Acesso Sefin a documento alheio — rejeição sem ``codigo`` do catálogo (403/401)."""
+    if not _mesmo_contribuinte(inscricao, ator):
+        raise AcessoDeTerceiro(inscricao, ator.documento)

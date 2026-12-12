@@ -106,7 +106,7 @@
     - JSON válido e carregável como estruturas frozen no composition root (verificado por teste
       de carga leve, sem escrita no `core/`).
 
-- [ ] **T09:** Orquestração CQS — `core/use_cases.py`
+- [x] **T09:** Orquestração CQS — `core/use_cases.py`
   - **Files:** `src/nfse_sandbox/core/use_cases.py`, `tests/unit/core/test_use_cases.py`
   - **Acceptance:**
     - Comandos `EmitirNfse`/`RegistrarEvento` (parse → codec → xsd → assinatura → regras →

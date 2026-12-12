@@ -291,6 +291,17 @@ class InfosEmissao:
 
 
 # -------------------------------------------------------------------------- construção
+def exigir_leiaute_de_emissao(versao: str) -> None:
+    """Rejeita o leiaute que o simulador valida mas não emite (design 005 §1.9).
+
+    A borda também o consulta antes de alocar NSU: sem essa porta, um ``@versao="1.02"`` só
+    falharia dentro de :func:`construir_nfse`, depois de a sequência de distribuição já ter
+    consumido um número.
+    """
+    if versao not in _VERSOES_DE_EMISSAO:
+        raise LeiauteEmissaoNaoSuportado(versao)
+
+
 def construir_nfse(dps_xml: str, corpo_chave: str, infos: InfosEmissao) -> str:
     """Monta o texto da ``NFSe`` (sem assinar) a partir da DPS e do que a borda gera.
 
@@ -645,6 +656,5 @@ def _raiz_da_dps(dps_xml: str) -> ElementTree.Element:
 
 def _versao_de_emissao(raiz: ElementTree.Element) -> str:
     versao = (raiz.get("versao") or "").strip()
-    if versao not in _VERSOES_DE_EMISSAO:
-        raise LeiauteEmissaoNaoSuportado(versao)
+    exigir_leiaute_de_emissao(versao)
     return versao

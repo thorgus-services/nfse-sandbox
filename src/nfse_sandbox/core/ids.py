@@ -20,6 +20,8 @@ _LITERAL_ID_DPS = "DPS"
 _TAMANHO_CORPO_CHAVE = 49
 _MODULO_DV = 11
 _ULTIMO_PESO = 9
+# Posições 1–7 do corpo: Cód.Mun.IBGE do emitente (notas §3.1, `RN DPS_NFS-e`!D7).
+_POSICOES_MUNICIPIO = slice(0, 7)
 # Restos sem tratamento documentado (notas §3.2); nenhum clamp é inventado.
 _RESTOS_LACUNA = frozenset({0, 1, 10})
 
@@ -177,6 +179,11 @@ class Chave:
     def corpo(self) -> str:
         """As 49 posições entre o literal ``NFS`` e o DV."""
         return self.valor[len(_LITERAL_CHAVE) : -1]
+
+    @property
+    def municipio(self) -> str:
+        """As 7 posições do município emissor — o ``cLocEmi`` embutido na chave (notas §3.1)."""
+        return self.corpo[_POSICOES_MUNICIPIO]
 
     @property
     def dv_verificado(self) -> bool:
