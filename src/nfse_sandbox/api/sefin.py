@@ -37,6 +37,7 @@ from nfse_sandbox.api.deps import (
     certificado_do_cliente,
 )
 from nfse_sandbox.core.ids import ChaveDivergente, IdDpsInvalido
+from nfse_sandbox.core.nfse import LeiauteEmissaoNaoSuportado
 from nfse_sandbox.core.rules import AcessoDeTerceiro, Ator
 from nfse_sandbox.core.use_cases import (
     ChaveDeRotaInvalida,
@@ -175,6 +176,13 @@ def _corpo(status: int, modelo: _CorpoDeSucesso) -> JSONResponse:
     return JSONResponse(status_code=status, content=modelo.model_dump())
 
 
+def _erro_de_emissao(erro: Exception, base: BaseResposta) -> RespostaErro:
+    """``NFSe_Post`` declara 400 sem código para leiaute que o simulador não emite (§1.9)."""
+    if isinstance(erro, LeiauteEmissaoNaoSuportado):
+        return resposta_sem_codigo(erro, MotivoSemCodigo.LEIAUTE_NAO_SUPORTADO, base)
+    return traduzir_erro(erro, base)
+
+
 def _erro_de_consulta_nfse(erro: Exception, base: BaseResposta) -> RespostaErro:
     """Mapeia a carga do core para os status que ``NFSe_Get`` declara."""
     if isinstance(erro, ChaveDeRotaInvalida):
@@ -245,7 +253,7 @@ def _registrar_emissao(router: APIRouter, deps: DependenciasSefin) -> None:
             ator = deps.estrategia.ator(_credencial(request, _EMISSAO, payload))
             emitida = _emissor(deps, agora).executar(PedidoDeEmissao(payload, ator))
         except Exception as erro:
-            return _resposta(traduzir_erro(erro, base))
+            return _resposta(_erro_de_emissao(erro, base))
         return _corpo(201, models.resposta_de_emissao(emitida, base))
 
 

@@ -23,7 +23,7 @@ NOME_PACOTE = RAIZ_PACOTE.name
 pytestmark = pytest.mark.unit
 
 # Layout canônico: módulo fora destes nomes viola a arquitetura.
-_MODULOS_RAIZ = frozenset({"__init__", "config", "errors"})
+_MODULOS_RAIZ = frozenset({"__init__", "__main__", "app", "config", "errors", "tls"})
 _MODULOS_CORE = frozenset(
     {
         "__init__",

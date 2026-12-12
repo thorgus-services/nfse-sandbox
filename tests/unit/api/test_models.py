@@ -583,6 +583,7 @@ def _tem_nulo(corpo: Any) -> bool:
 
 _CONSULTA = ContextoErro.CONSULTA
 _EVENTO = ContextoErro.EVENTO
+_EMISSAO = ContextoErro.EMISSAO
 
 # Contexto em que cada status sem código é declarado (Contrato:170–199/216–249/276–299/349–371).
 _MOTIVOS = (
@@ -596,6 +597,9 @@ _MOTIVOS = (
     (MotivoSemCodigo.SEM_PERMISSAO_EVENTOS, _EVENTO),
     (MotivoSemCodigo.EVENTO_NAO_ENCONTRADO, _EVENTO),
     (MotivoSemCodigo.REGRA_DE_NEGOCIO_EVENTO, _EVENTO),
+    (MotivoSemCodigo.EVENTO_POST_INVALIDO, _EVENTO),
+    (MotivoSemCodigo.EMISSAO_INVALIDA, _EMISSAO),
+    (MotivoSemCodigo.LEIAUTE_NAO_SUPORTADO, _EMISSAO),
 )
 
 
@@ -608,11 +612,17 @@ def test_status_sem_codigo_omite_codigo_e_valida_no_schema(
     motivo: MotivoSemCodigo, contexto: ContextoErro
 ) -> None:
     resposta = resposta_sem_codigo(ValueError("detalhe"), motivo, _base(contexto))
-    corpo = models.ResponseErro.model_validate(dict(resposta.corpo))
-    assert corpo.erro.codigo is None
-    assert "codigo" not in dict(resposta.corpo)["erro"]
-    assert corpo.erro.descricao == SEM_CODIGO[motivo].descricao
-    assert corpo.erro.complemento == "detalhe"
+    if contexto is _EMISSAO:
+        emissao = models.NFSePostResponseErro.model_validate(dict(resposta.corpo))
+        mensagem = emissao.erros[0]
+        assert "codigo" not in dict(resposta.corpo)["erros"][0]
+    else:
+        erro = models.ResponseErro.model_validate(dict(resposta.corpo))
+        mensagem = erro.erro
+        assert "codigo" not in dict(resposta.corpo)["erro"]
+    assert mensagem.codigo is None
+    assert mensagem.descricao == SEM_CODIGO[motivo].descricao
+    assert mensagem.complemento == "detalhe"
 
 
 # ---------------------------------------------------------------------------------- borda

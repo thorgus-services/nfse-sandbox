@@ -1447,6 +1447,36 @@ def test_lacuna_oficial_de_dv_nao_e_silenciada_pela_orquestracao() -> None:
         Chave.build(_corpo(2, codigo="123456789"), Leiaute.V1_01)
 
 
+def test_codigo_numerico_e_repetido_ate_o_dv_ser_computavel() -> None:
+    """A borda entrega códigos novos; a orquestração consome até um deles fechar o DV."""
+    lacuna: str | None = None
+    valido: str | None = None
+    for sufixo in range(100):
+        codigo = f"{sufixo:09d}"
+        try:
+            Chave.build(_corpo(1, codigo=codigo), Leiaute.V1_01)
+        except LacunaDvNaoDocumentada:
+            lacuna = lacuna or codigo
+        except ValueError:
+            continue
+        else:
+            valido = valido or codigo
+        if lacuna is not None and valido is not None:
+            break
+    assert lacuna is not None and valido is not None
+    codigos = [lacuna, valido]
+    cenario = _cenario()
+    cenario.operacao = replace(
+        cenario.operacao, codigo_numerico_da_chave=lambda: codigos.pop(0)
+    )
+
+    emitida = _emitir(cenario)
+
+    assert emitida.nsu == 1
+    assert codigos == []
+    assert Chave.parse(f"NFS{emitida.chave}", Leiaute.V1_01).dv_verificado
+
+
 def test_pedido_de_emissao_exige_payload_e_ator() -> None:
     ator_invalido: Any = "11222333000181"
 

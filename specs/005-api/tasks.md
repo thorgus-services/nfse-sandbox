@@ -184,7 +184,7 @@
       router nem no core).
     - Teste de integração: 200 com corpo do contrato; 400/404 para parâmetros inválidos/ausentes.
 
-- [ ] **T15:** Composition root e CLI — `app.py` + `__main__.py`
+- [x] **T15:** Composition root e CLI — `app.py` + `__main__.py`
   - **Files:** `src/nfse_sandbox/app.py`, `src/nfse_sandbox/__main__.py`,
     `tests/integration/test_app.py`
   - **Acceptance:**

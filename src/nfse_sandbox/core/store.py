@@ -118,9 +118,18 @@ class EsquemaDesatualizado(RuntimeError):
         )
 
 
-def conectar(caminho: str | Path) -> sqlite3.Connection:
-    """Abre (ou cria) o banco em modo autocommit, com FKs ativas."""
-    conexao = sqlite3.connect(caminho, isolation_level=None)
+def conectar(
+    caminho: str | Path, *, mesma_thread: bool = True
+) -> sqlite3.Connection:
+    """Abre (ou cria) o banco em modo autocommit, com FKs ativas.
+
+    ``mesma_thread=False`` é o que o composition root usa: o FastAPI executa os
+    handlers síncronos no threadpool do Starlette, e a conexão criada no startup
+    seria recusada pelo ``check_same_thread`` padrão do ``sqlite3``.
+    """
+    conexao = sqlite3.connect(
+        caminho, isolation_level=None, check_same_thread=mesma_thread
+    )
     conexao.execute("PRAGMA foreign_keys = ON")
     return conexao
 

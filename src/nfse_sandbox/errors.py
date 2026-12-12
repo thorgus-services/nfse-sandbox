@@ -635,6 +635,9 @@ class MotivoSemCodigo(enum.StrEnum):
     SEM_PERMISSAO_EVENTOS = "sem_permissao_eventos"
     EVENTO_NAO_ENCONTRADO = "evento_nao_encontrado"
     REGRA_DE_NEGOCIO_EVENTO = "regra_de_negocio_evento"
+    EMISSAO_INVALIDA = "emissao_invalida"
+    EVENTO_POST_INVALIDO = "evento_post_invalido"
+    LEIAUTE_NAO_SUPORTADO = "leiaute_nao_suportado"
 
 
 @dataclass(frozen=True)
@@ -684,6 +687,18 @@ SEM_CODIGO: Final[Mapping[MotivoSemCodigo, SituacaoSemCodigo]] = MappingProxyTyp
         ),
         MotivoSemCodigo.REGRA_DE_NEGOCIO_EVENTO: SituacaoSemCodigo(
             422, "A requisição violou alguma regra de negócio", "SwaggerSefin:Eventos_Get"
+        ),
+        MotivoSemCodigo.EMISSAO_INVALIDA: SituacaoSemCodigo(
+            400, "Não foi possível criar a NFS-e", "SwaggerSefin:NFSe_Post"
+        ),
+        MotivoSemCodigo.EVENTO_POST_INVALIDO: SituacaoSemCodigo(
+            400,
+            "Não foi possível registrar o pedido de evento de NFS-e por violar alguma "
+            "regra de negócio",
+            "SwaggerSefin:Eventos_Post",
+        ),
+        MotivoSemCodigo.LEIAUTE_NAO_SUPORTADO: SituacaoSemCodigo(
+            400, "Não foi possível criar a NFS-e", "SwaggerSefin:NFSe_Post"
         ),
     }
 )
