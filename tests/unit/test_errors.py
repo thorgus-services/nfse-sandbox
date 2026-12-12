@@ -367,11 +367,18 @@ def test_regras_de_evento_devolvem_400_com_objeto_erro(codigo: str):
 def test_E0714_e_traduzido_por_contexto_na_emissao_e_no_evento():
     assert _traduzir("E0714", ContextoErro.EMISSAO).status == 400
     assert _traduzir("E0714", ContextoErro.EVENTO).status == 400
-    assert CATALOGO["E0714"].traducoes[ContextoErro.EMISSAO].forma is FormaCorpo.SEFIN_ERROS
-    assert CATALOGO["E0714"].traducoes[ContextoErro.EVENTO].forma is FormaCorpo.SEFIN_ERRO
+    assert (
+        CATALOGO["E0714"].traducoes[ContextoErro.EMISSAO].forma
+        is FormaCorpo.SEFIN_ERROS
+    )
+    assert (
+        CATALOGO["E0714"].traducoes[ContextoErro.EVENTO].forma is FormaCorpo.SEFIN_ERRO
+    )
 
 
-@pytest.mark.parametrize("codigo", ("E1225", "E1226", "E1228", "E1229", "E1235", "E0717"))
+@pytest.mark.parametrize(
+    "codigo", ("E1225", "E1226", "E1228", "E1229", "E1235", "E0717")
+)
 def test_codigos_de_recepcao_tambem_sao_declarados_no_evento(codigo: str):
     # Anexo II v1.02 tem a aba RN_RECEP_PED.REG.EVENTO com os mesmos códigos de recepção.
     assert _traduzir(codigo, ContextoErro.EVENTO).status == 400
@@ -440,7 +447,9 @@ def test_corpo_adn_e_PascalCase_com_TipoAmbiente_homologacao():
 
 def test_idDPS_só_aparece_quando_o_shell_informou_o_identificador():
     id_dps = "DPS" + "2" * 42
-    assert _traduzir("E0014", ContextoErro.EMISSAO, id_dps=id_dps).corpo["idDPS"] == id_dps
+    assert (
+        _traduzir("E0014", ContextoErro.EMISSAO, id_dps=id_dps).corpo["idDPS"] == id_dps
+    )
     assert "idDPS" not in _traduzir("E0014", ContextoErro.EMISSAO).corpo
 
 
@@ -461,7 +470,9 @@ def test_base_resposta_rejeita_instante_sem_fuso_e_versao_vazia():
 
 
 def test_codigo_fora_do_catalogo_na_sefin_propaga_como_500_sem_remapear():
-    resposta = traduzir_erro(ErroDeDominio("E7777", "lacuna oficial"), _base(ContextoErro.EMISSAO))
+    resposta = traduzir_erro(
+        ErroDeDominio("E7777", "lacuna oficial"), _base(ContextoErro.EMISSAO)
+    )
     assert resposta.status == 500
     assert resposta.corpo["erros"][0]["codigo"] == "E7777"
     assert resposta.corpo["erros"][0]["descricao"] == "lacuna oficial"
@@ -475,7 +486,9 @@ def test_erro_sem_codigo_na_sefin_devolve_500_sem_inventar_codigo():
 
 
 def test_codigo_fora_do_catalogo_no_adn_devolve_E999_com_complemento():
-    resposta = traduzir_erro(ErroDeDominio("E7777", "lacuna oficial"), _base(ContextoErro.ADN))
+    resposta = traduzir_erro(
+        ErroDeDominio("E7777", "lacuna oficial"), _base(ContextoErro.ADN)
+    )
     assert resposta.status == 400
     erro = resposta.corpo["Erros"][0]
     assert erro["Codigo"] == "E999"
@@ -565,4 +578,6 @@ def test_errors_importa_apenas_stdlib_sem_frameworks():
 def test_nenhum_modulo_do_core_importa_errors():
     raiz = Path(nfse_sandbox.__file__).resolve().parent
     for caminho in sorted((raiz / "core").rglob("*.py")):
-        assert not any(n.endswith("errors") for n in _importacoes(caminho)), caminho.name
+        assert not any(n.endswith("errors") for n in _importacoes(caminho)), (
+            caminho.name
+        )

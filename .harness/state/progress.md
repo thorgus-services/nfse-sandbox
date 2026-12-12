@@ -13,6 +13,16 @@ A feature está completa e o PR está aberto para revisão:
 1. **PR #9** — https://github.com/thorgus-services/nfse-sandbox/pull/9 (`feat/005-api` → `main`).
 2. Após o merge, rodar **`retro`** para destilar lições e resetar o estado ativo.
 
+## Style Chore (após T16, antes do merge)
+- `uv run ruff format` aplicado aos **9 arquivos da feature 005** que o `ruff format --check`
+  sinalizava (`app.py`, `errors.py`, `core/rules.py`, `core/store.py`, `core/ids.py`,
+  `tests/integration/test_app.py`, `tests/unit/api/test_import_boundary.py`,
+  `tests/unit/core/test_import_boundary.py`, `tests/unit/test_errors.py`). Mudança puramente
+  cosmética (linha final, re-wrapping); **sem alteração de comportamento** — lint, typecheck e
+  967 testes seguem verdes. Os 6 arquivos pré-existentes da 004 (`signature.py`, `xsd.py`,
+  `__init__.py`×2, `tests/integration/core/test_signature.py`, `tests/unit/test_package.py`)
+  permanecem fora do escopo deste PR.
+
 ## Changes in This Cycle (T16 — boundary + verificação final)
 - **`tests/unit/core/test_import_boundary.py`:** `_MODULOS_API` fecha a whitelist de `api/`
   (`__init__`, `adn`, `deps`, `models`, `parametrizacao`, `sefin`); `_EXCLUSIVOS` ganhou

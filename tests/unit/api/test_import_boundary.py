@@ -82,7 +82,9 @@ def _camada_interna(nome: str) -> str | None:
 
 
 def _modulos_da_api() -> dict[str, Path]:
-    return {rel: caminho for rel, caminho in _modulos().items() if rel.startswith("api/")}
+    return {
+        rel: caminho for rel, caminho in _modulos().items() if rel.startswith("api/")
+    }
 
 
 def test_api_importa_apenas_stdlib_borda_e_camadas_internas():
@@ -93,7 +95,9 @@ def test_api_importa_apenas_stdlib_borda_e_camadas_internas():
                 assert camada in _CAMADAS_INTERNAS, (rel, nome)
             else:
                 raiz = _raiz(nome)
-                assert raiz in sys.stdlib_module_names or raiz in _TERCEIROS_PERMITIDOS, (
+                assert (
+                    raiz in sys.stdlib_module_names or raiz in _TERCEIROS_PERMITIDOS
+                ), (
                     rel,
                     nome,
                 )

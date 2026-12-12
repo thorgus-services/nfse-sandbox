@@ -204,9 +204,7 @@ class Bancada:
 
 
 @contextmanager
-def _montar(
-    settings: Settings, certificado: bytes | None = None
-) -> Generator[Bancada]:
+def _montar(settings: Settings, certificado: bytes | None = None) -> Generator[Bancada]:
     app: FastAPI = create_app(settings)
     with TestClient(_CertificadoNoEscopo(app, certificado)) as cliente:
         yield Bancada(cliente, settings)

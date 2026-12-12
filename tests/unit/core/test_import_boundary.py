@@ -39,7 +39,9 @@ _MODULOS_CORE = frozenset(
         "xsd",
     }
 )
-_MODULOS_API = frozenset({"__init__", "adn", "deps", "models", "parametrizacao", "sefin"})
+_MODULOS_API = frozenset(
+    {"__init__", "adn", "deps", "models", "parametrizacao", "sefin"}
+)
 _MODULOS_CERTS = frozenset({"__init__", "generate", "inspect"})
 
 # Stdlib puro: sem I/O, sem import dinâmico e sem terceiros.

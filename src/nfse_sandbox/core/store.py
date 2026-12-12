@@ -118,9 +118,7 @@ class EsquemaDesatualizado(RuntimeError):
         )
 
 
-def conectar(
-    caminho: str | Path, *, mesma_thread: bool = True
-) -> sqlite3.Connection:
+def conectar(caminho: str | Path, *, mesma_thread: bool = True) -> sqlite3.Connection:
     """Abre (ou cria) o banco em modo autocommit, com FKs ativas.
 
     ``mesma_thread=False`` é o que o composition root usa: o FastAPI executa os

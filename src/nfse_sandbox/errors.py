@@ -127,7 +127,9 @@ class ErroCatalogado:
 
     def __post_init__(self) -> None:
         if not _PADRAO_CODIGO.fullmatch(self.codigo):
-            raise ValueError(f"codigo fora do padrao E#### do contrato: {self.codigo!r}")
+            raise ValueError(
+                f"codigo fora do padrao E#### do contrato: {self.codigo!r}"
+            )
         if not self.descricao.strip():
             raise ValueError("descricao do catalogo nao pode ser vazia")
         if not self.fonte.strip():
@@ -492,7 +494,9 @@ class BaseResposta:
         if not self.versao_aplicativo.strip():
             raise ValueError("versao_aplicativo nao pode ser vazio")
         if self.agora.tzinfo is None or self.agora.tzinfo.utcoffset(self.agora) is None:
-            raise ValueError("agora precisa de fuso: o contrato declara date-time com offset")
+            raise ValueError(
+                "agora precisa de fuso: o contrato declara date-time com offset"
+            )
 
     def data_hora_processamento(self) -> str:
         return formatar_instante(self.agora)
@@ -507,7 +511,10 @@ class _Mensagem:
     complemento: str
 
     def em_camel(self) -> dict[str, Any]:
-        corpo: dict[str, Any] = {"descricao": self.descricao, "complemento": self.complemento}
+        corpo: dict[str, Any] = {
+            "descricao": self.descricao,
+            "complemento": self.complemento,
+        }
         if self.codigo is not None:
             return {"codigo": self.codigo, **corpo}
         return corpo
@@ -594,7 +601,9 @@ def traduzir_erro(erro: BaseException, base: BaseResposta) -> RespostaErro:
     codigo = getattr(erro, "codigo", None)
     entrada = CATALOGO.get(codigo) if isinstance(codigo, str) else None
     if entrada is None:
-        return _resposta_interna(erro, codigo if isinstance(codigo, str) else None, base)
+        return _resposta_interna(
+            erro, codigo if isinstance(codigo, str) else None, base
+        )
     traducao = entrada.traducao_do(base.contexto)
     if traducao is None:
         return _resposta_interna(erro, entrada.codigo, base)
@@ -653,10 +662,14 @@ class SituacaoSemCodigo:
 SEM_CODIGO: Final[Mapping[MotivoSemCodigo, SituacaoSemCodigo]] = MappingProxyType(
     {
         MotivoSemCodigo.CHAVE_FORA_DO_PADRAO: SituacaoSemCodigo(
-            400, "A chave de acesso consultada deve conter 50 números.", "SwaggerSefin:NFSe_Get"
+            400,
+            "A chave de acesso consultada deve conter 50 números.",
+            "SwaggerSefin:NFSe_Get",
         ),
         MotivoSemCodigo.CERTIFICADO_AUSENTE: SituacaoSemCodigo(
-            401, "Não foi possível obter o certificado de cliente.", "SwaggerSefin:NFSe_Get"
+            401,
+            "Não foi possível obter o certificado de cliente.",
+            "SwaggerSefin:NFSe_Get",
         ),
         MotivoSemCodigo.CONSULTA_NAO_PERMITIDA: SituacaoSemCodigo(
             403,
@@ -686,7 +699,9 @@ SEM_CODIGO: Final[Mapping[MotivoSemCodigo, SituacaoSemCodigo]] = MappingProxyTyp
             404, "Nenhum evento encontrado para a NFS-e", "SwaggerSefin:Eventos_Get"
         ),
         MotivoSemCodigo.REGRA_DE_NEGOCIO_EVENTO: SituacaoSemCodigo(
-            422, "A requisição violou alguma regra de negócio", "SwaggerSefin:Eventos_Get"
+            422,
+            "A requisição violou alguma regra de negócio",
+            "SwaggerSefin:Eventos_Get",
         ),
         MotivoSemCodigo.EMISSAO_INVALIDA: SituacaoSemCodigo(
             400, "Não foi possível criar a NFS-e", "SwaggerSefin:NFSe_Post"

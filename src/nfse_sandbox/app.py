@@ -211,7 +211,9 @@ def _beneficio_do_fatos(
 
 def _ficha_do_emitente(fatos: rules.FatosDps, *, catalogo: _Catalogo) -> FichaEmitente:
     """Cadastro simulado do emitente a partir da DPS e das descrições de ``data/``."""
-    municipio = catalogo.municipios.get(fatos.municipio_emissor, fatos.municipio_emissor)
+    municipio = catalogo.municipios.get(
+        fatos.municipio_emissor, fatos.municipio_emissor
+    )
     beneficio = _beneficio_do_fatos(fatos, catalogo.parametrizacoes)
     codigo_servico = fatos.codigo_tributacao_nacional or "sem código"
     return FichaEmitente(
@@ -268,12 +270,8 @@ def _material_do_simulador(certs_dir: Path) -> MaterialCertificado:
 def _respostas(
     settings: Settings, validadores: ValidadoresXml, material: MaterialCertificado
 ) -> Resposta:
-    config_pedido = replace(
-        settings.dsig, caminho_emitente=("infPedReg", "CNPJAutor")
-    )
-    config_nfse = replace(
-        settings.dsig, caminho_emitente=("infNFSe", "emit", "CNPJ")
-    )
+    config_pedido = replace(settings.dsig, caminho_emitente=("infPedReg", "CNPJAutor"))
+    config_nfse = replace(settings.dsig, caminho_emitente=("infNFSe", "emit", "CNPJ"))
     config_evento = replace(
         settings.dsig,
         caminho_emitente=("infEvento", "pedRegEvento", "infPedReg", "CNPJAutor"),
@@ -346,18 +344,14 @@ def _regras(parametrizacoes: parametrizacao.Parametrizacoes) -> Regras:
 def _operacao(settings: Settings, catalogo: _Catalogo) -> Operacao:
     return Operacao(
         agora=_agora(),
-        plataforma=Plataforma(
-            settings.versao_aplicativo, TAMANHO_MAXIMO_DO_LOTE
-        ),
+        plataforma=Plataforma(settings.versao_aplicativo, TAMANHO_MAXIMO_DO_LOTE),
         codigo_numerico_da_chave=_gerador_de_codigos(),
         ficha_do_emitente=partial(_ficha_do_emitente, catalogo=catalogo),
     )
 
 
 # ------------------------------------------------------------------------------- composição
-def _adaptadores(
-    settings: Settings, conexao: Any, catalogo: _Catalogo
-) -> _Adaptadores:
+def _adaptadores(settings: Settings, conexao: Any, catalogo: _Catalogo) -> _Adaptadores:
     validadores = carregar_validadores(settings.xsd_dir_101, settings.xsd_dir_102)
     material = _material_do_simulador(settings.certs_dir)
     return _Adaptadores(
@@ -372,7 +366,9 @@ def _adaptadores(
     )
 
 
-def _deps_sefin(adaptadores: _Adaptadores, settings: Settings) -> sefin.DependenciasSefin:
+def _deps_sefin(
+    adaptadores: _Adaptadores, settings: Settings
+) -> sefin.DependenciasSefin:
     a = adaptadores
     return sefin.DependenciasSefin(
         emissao=DependenciasEmissao(
