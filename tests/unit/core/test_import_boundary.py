@@ -39,6 +39,7 @@ _MODULOS_CORE = frozenset(
         "xsd",
     }
 )
+_MODULOS_API = frozenset({"__init__", "adn", "deps", "models", "parametrizacao", "sefin"})
 _MODULOS_CERTS = frozenset({"__init__", "generate", "inspect"})
 
 # Stdlib puro: sem I/O, sem import dinâmico e sem terceiros.
@@ -74,10 +75,24 @@ _EXCLUSIVOS: tuple[tuple[str, frozenset[str]], ...] = (
     ("lxml", frozenset({"core/xsd.py"})),
     ("signxml", frozenset({"core/signature.py"})),
     ("cryptography", frozenset({"certs/generate.py", "certs/inspect.py"})),
+    ("pydantic", frozenset({"api/models.py"})),
+    (
+        "fastapi",
+        frozenset({"api/adn.py", "api/parametrizacao.py", "api/sefin.py", "app.py"}),
+    ),
+    ("uvicorn", frozenset({"__main__.py", "tls.py"})),
 )
 
 # A camada core não depende da borda nem de frameworks.
 _FRAMEWORKS_PROIBIDOS = frozenset({"fastapi", "pydantic", "starlette", "uvicorn"})
+_MODULOS_DE_BORDA = frozenset(
+    {
+        f"{NOME_PACOTE}.api",
+        f"{NOME_PACOTE}.app",
+        f"{NOME_PACOTE}.__main__",
+        f"{NOME_PACOTE}.tls",
+    }
+)
 
 
 def _modulos() -> dict[str, Path]:
@@ -132,7 +147,7 @@ def _permitido(rel: str) -> bool:
     if len(partes) == 1:
         return partes[0] in _MODULOS_RAIZ
     if partes[0] == "api":
-        return True
+        return len(partes) == 2 and partes[1] in _MODULOS_API
     if partes[0] == "core":
         return len(partes) == 2 and partes[1] in _MODULOS_CORE
     if partes[0] == "certs":
@@ -168,7 +183,10 @@ def test_core_nao_importa_borda_nem_frameworks():
             continue
         for nome in _importacoes(caminho):
             assert _raiz(nome) not in _FRAMEWORKS_PROIBIDOS, (rel, nome)
-            assert not nome.startswith(f"{NOME_PACOTE}.api"), (rel, nome)
+            assert nome not in _MODULOS_DE_BORDA, (rel, nome)
+            assert not any(
+                nome.startswith(f"{borda}.") for borda in _MODULOS_DE_BORDA
+            ), (rel, nome)
 
 
 def test_analise_estatica_nao_pode_ser_burlada_por_import_dinamico():

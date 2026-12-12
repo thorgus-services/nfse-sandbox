@@ -197,7 +197,7 @@
       mTLS `OPTIONAL`) monta rotas e injeta dependências sem service locator; estado sobrevive a
       reabrir o DB.
 
-- [ ] **T16:** Boundary de importação revalidado + verificação final
+- [x] **T16:** Boundary de importação revalidado + verificação final
   - **Files:** `tests/unit/core/test_import_boundary.py`, `tests/unit/api/test_import_boundary.py`
   - **Acceptance:**
     - Boundary estendido: `api → core` unidirecional; `core/` não importa `api`/FastAPI/pydantic;
