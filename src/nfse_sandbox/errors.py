@@ -25,6 +25,8 @@ código fora do catálogo, ou num contexto em que o contrato não o declara, vir
 Módulo-raiz da borda: importado apenas por `api/` (nunca por `core/`). Não conhece FastAPI
 nem pydantic, não lê relógio nem ambiente — o instante e a versão do aplicativo entram em
 `BaseResposta` — e não contém regra de negócio: é tabela de tradução e montagem de corpo.
+`cabecalho_sefin`/`cabecalho_adn` são públicos porque `api/models.py` os usa nas respostas de
+sucesso: assim sucesso e erro montam o mesmo cabeçalho a partir de uma única fonte.
 """
 
 from __future__ import annotations
@@ -465,6 +467,16 @@ class RespostaErro:
     corpo: Mapping[str, Any]
 
 
+def formatar_instante(instante: datetime) -> str:
+    """Como o contrato renderiza um instante: ISO-8601 com precisão de segundos.
+
+    Única autoridade de formatação de tempo da borda — `dataHoraProcessamento`/
+    `DataHoraProcessamento` e o `DataHoraGeracao` do lote do ADN saem iguais porque todos
+    passam por aqui (a rendered string evita que o pydantic reformat em microsegundos).
+    """
+    return instante.isoformat(timespec="seconds")
+
+
 @dataclass(frozen=True)
 class BaseResposta:
     """O que o shell injeta na tradução: contexto da operação e campos fixos do corpo."""
@@ -483,7 +495,7 @@ class BaseResposta:
             raise ValueError("agora precisa de fuso: o contrato declara date-time com offset")
 
     def data_hora_processamento(self) -> str:
-        return self.agora.isoformat(timespec="seconds")
+        return formatar_instante(self.agora)
 
 
 @dataclass(frozen=True)
@@ -508,7 +520,8 @@ class _Mensagem:
         }
 
 
-def _cabecalho_sefin(base: BaseResposta) -> dict[str, Any]:
+def cabecalho_sefin(base: BaseResposta) -> dict[str, Any]:
+    """As três chaves fixas de todo corpo Sefin (Contrato:906,942,970,999,1026,1060)."""
     return {
         "tipoAmbiente": _TIPO_AMBIENTE_SEFIN,
         "versaoAplicativo": base.versao_aplicativo,
@@ -516,11 +529,20 @@ def _cabecalho_sefin(base: BaseResposta) -> dict[str, Any]:
     }
 
 
+def cabecalho_adn(base: BaseResposta) -> dict[str, Any]:
+    """As três chaves fixas de todo corpo do ADN, em `PascalCase` (Contrato:1171,1557)."""
+    return {
+        "TipoAmbiente": _TIPO_AMBIENTE_ADN,
+        "VersaoAplicativo": base.versao_aplicativo,
+        "DataHoraProcessamento": base.data_hora_processamento(),
+    }
+
+
 def _corpo_erros(
     base: BaseResposta, status: int, mensagens: tuple[_Mensagem, ...]
 ) -> dict[str, Any]:
     """`NFSePostResponseErro` (Contrato:942): erros em lista, `idDPS` quando conhecido."""
-    corpo = _cabecalho_sefin(base)
+    corpo = cabecalho_sefin(base)
     if base.id_dps:
         corpo["idDPS"] = base.id_dps
     corpo["erros"] = [mensagem.em_camel() for mensagem in mensagens]
@@ -531,7 +553,7 @@ def _corpo_erro(
     base: BaseResposta, status: int, mensagens: tuple[_Mensagem, ...]
 ) -> dict[str, Any]:
     """`ResponseErro` (Contrato:1026): um único erro, como objeto."""
-    corpo = _cabecalho_sefin(base)
+    corpo = cabecalho_sefin(base)
     corpo["erro"] = mensagens[0].em_camel()
     return corpo
 
@@ -545,9 +567,7 @@ def _corpo_lote(
         "StatusProcessamento": _STATUS_PROCESSAMENTO_ADN[status],
         "Alertas": [],
         "Erros": [mensagem.em_pascal() for mensagem in mensagens],
-        "TipoAmbiente": _TIPO_AMBIENTE_ADN,
-        "VersaoAplicativo": base.versao_aplicativo,
-        "DataHoraProcessamento": base.data_hora_processamento(),
+        **cabecalho_adn(base),
     }
 
 
