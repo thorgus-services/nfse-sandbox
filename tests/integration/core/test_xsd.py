@@ -4,10 +4,23 @@ from __future__ import annotations
 
 import hashlib
 import shutil
+from dataclasses import replace
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
 
+from nfse_sandbox.certs.generate import (
+    ConfiguracaoCertificado,
+    DocumentoCertificado,
+    MaterialCertificado,
+    gerar_autoridade_certificadora,
+    gerar_certificado_cliente,
+)
+from nfse_sandbox.config import CONFIG_DSIG_DPS
+from nfse_sandbox.core.nfse import EnderecoEmitente, InfosEmissao, construir_nfse
+from nfse_sandbox.core.signature import assinar, verificar
 from nfse_sandbox.core.xsd import (
     PatchXsdInesperado,
     SchemaInvalido,
@@ -63,6 +76,79 @@ def _dps(versao: str | None = None, serie: str = "1") -> str:
         "<totTrib><indTotTrib>0</indTotTrib></totTrib></trib></valores>"
         "</infDPS></DPS>"
     )
+
+
+# Corpo da chave (49 posições) da DPS acima: 3550308 + amb 2 + CNPJ + nº 100 + 2601 + 000000001.
+_CORPO_CHAVE = "35503082" + "2" + "0" * 14 + "0000000000100" + "2601" + "000000001"
+
+
+def _infos_nfse() -> InfosEmissao:
+    return InfosEmissao(
+        numero_dfse=100,
+        processado_em=datetime(
+            2026, 1, 2, 10, 30, 0, tzinfo=timezone(timedelta(hours=-3))
+        ),
+        ver_aplic="SIMULADOR-0.1.0",
+        nome_emitente="Emitente Sintetico",
+        endereco_emitente=EnderecoEmitente(
+            logradouro="Rua de Teste",
+            numero="100",
+            bairro="Centro",
+            uf="SP",
+            cep="01001000",
+        ),
+        descricao_municipio_emissor="Sao Paulo/SP",
+        descricao_local_prestacao="Sao Paulo/SP",
+        descricao_tributacao_nacional="Servicos de processamento de dados",
+        aliquota_aplicada=Decimal("5.00"),
+    )
+
+
+@pytest.mark.parametrize("versao", ["1.00", "1.01"])
+def test_nfse_gerada_valida_no_pacote_menos_pela_assinatura_ausente(
+    validadores, versao: str
+) -> None:
+    """``TCNFSe``:6 exige ``ds:Signature`` depois de ``infNFSe`` — quem assina é o use case.
+
+    O erro reportado é o primeiro da varredura, então uma queixa de assinatura na raiz prova que
+    nenhum dos elementos internos (sequência de ``TCInfNFSe``, padrões numéricos, ``emit``,
+    ``valores`` e a DPS embutida) violou o pacote oficial.
+    """
+    with pytest.raises(SchemaInvalido) as erro:
+        validadores.validar(construir_nfse(_dps(versao), _CORPO_CHAVE, _infos_nfse()))
+    assert "Missing child element(s). Expected is ( " in str(erro.value)
+    assert "xmldsig#}Signature" in str(erro.value)
+
+
+# O mesmo padrão XMLDSig do projeto, lido no emitente da NFS-e (não do ``prest`` da DPS).
+_CONFIG_NFSE = replace(CONFIG_DSIG_DPS, caminho_emitente=("infNFSe", "emit", "CNPJ"))
+_VALIDO_DE = datetime(2020, 1, 1, tzinfo=timezone.utc)
+_VALIDO_ATE = datetime(2100, 1, 1, tzinfo=timezone.utc)
+
+
+@pytest.fixture(scope="module")
+def emissor() -> MaterialCertificado:
+    """Certificado do emitente da DPS de teste (CNPJ sintético ``0`` × 14)."""
+    autoridade = gerar_autoridade_certificadora(
+        ConfiguracaoCertificado("CA de teste", _VALIDO_DE, _VALIDO_ATE, 1)
+    )
+    return gerar_certificado_cliente(
+        ConfiguracaoCertificado("Emitente de teste", _VALIDO_DE, _VALIDO_ATE, 2),
+        autoridade,
+        DocumentoCertificado("CNPJ", "00000000000000"),
+    )
+
+
+def test_nfse_assinada_pelo_simulador_valida_no_pacote_oficial(
+    validadores, emissor
+) -> None:
+    """É o artefato que ``emitir_nfse`` devolve: assinado sobre o ``infNFSe/@Id``, não o da DPS."""
+    construida = construir_nfse(_dps("1.01"), _CORPO_CHAVE, _infos_nfse())
+    assinada = assinar(construida, emissor, _CONFIG_NFSE)
+
+    assert 'Reference URI="#NFS' in assinada
+    verificar(assinada, _CONFIG_NFSE, aceita_dps_sem_assinatura=False)
+    validadores.validar(assinada)
 
 
 def _checksums_dos_xsds() -> dict[str, str]:

@@ -72,7 +72,7 @@
       `vBC × alíquota`; `E9996` com `tpEmit` 2/3; cenários configuráveis variando a
       parametrização. Sem lxml/signxml/sqlite3/pydantic.
 
-- [ ] **T06:** Builder da NFS-e — `core/nfse.py`
+- [x] **T06:** Builder da NFS-e — `core/nfse.py`
   - **Files:** `src/nfse_sandbox/core/nfse.py`, `tests/unit/core/test_nfse.py`
   - **Acceptance:**
     - `construir_nfse(dps_xml, versao, chave, infos) -> str` stdlib pura: monta `NFSe` com
