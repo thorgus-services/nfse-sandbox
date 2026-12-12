@@ -123,7 +123,7 @@
       pipeline propaga o `codigo` correto; `tpAmb=1` rejeitado **antes** de persistir; consultas
       sem efeito; distribuição ordenada por NSU.
 
-- [ ] **T10:** Schemas pydantic do contrato — `api/models.py`
+- [x] **T10:** Schemas pydantic do contrato — `api/models.py`
   - **Files:** `src/nfse_sandbox/api/__init__.py`, `src/nfse_sandbox/api/models.py`,
     `tests/unit/api/test_models.py`
   - **Acceptance:**
