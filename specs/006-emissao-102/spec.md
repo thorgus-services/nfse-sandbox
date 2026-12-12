@@ -67,26 +67,26 @@ fontes oficiais.
     houver fonte que a defina.
 
 ## 4. Global Acceptance Criteria
-- [ ] `emitir_nfse` aceita DPS `@versao="1.02"` e devolve `201` com `chaveAcesso` 1.02 (DV módulo 11
+- [x] `emitir_nfse` aceita DPS `@versao="1.02"` e devolve `201` com `chaveAcesso` 1.02 (DV módulo 11
       válido para a parte numérica) e `nfseXmlGZipB64` que **valida contra o pacote `xsd/1.02/`**
       (`NFSe`) — o pipeline completo (decode/XSD/assinatura/regras/DV) cobre 1.02.
-- [ ] O gerador tem **dois caminhos reais**: uma DPS 1.02 produz NFS-e `@versao="1.02"` que só
+- [x] O gerador tem **dois caminhos reais**: uma DPS 1.02 produz NFS-e `@versao="1.02"` que só
       valida contra o pacote 1.02 (nunca contra 1.01), e uma DPS 1.01/1.00 continua no caminho
       1.01 — sem rebaixamento silencioso (teste de validação cruzada entre os dois pacotes).
-- [ ] `finNFSe` obrigatório, os grupos **RTC/IBS-CBS**, o **ajuste de base de cálculo**,
+- [x] `finNFSe` obrigatório, os grupos **RTC/IBS-CBS**, o **ajuste de base de cálculo**,
       `nDUIMP`/`nDUE` e `emitRepres`/`verCalcIBSCBS` são preservados do DPS 1.02 para o `infNFSe`
       1.02, conformes ao `tiposComplexos_v1.02.xsd` (validados por teste).
-- [ ] CNPJ **tipo C** (`[0-9A-Z]{14}`) é aceito em 1.02 e reproduzido na chave/Id; o caminho 1.01
+- [x] CNPJ **tipo C** (`[0-9A-Z]{14}`) é aceito em 1.02 e reproduzido na chave/Id; o caminho 1.01
       continua estritamente numérico (regressão).
-- [ ] DV módulo 11 é válido para chaves 1.02 **somente numéricas**; para chave 1.02 **com letras**, o
+- [x] DV módulo 11 é válido para chaves 1.02 **somente numéricas**; para chave 1.02 **com letras**, o
       simulador **não forja DV**: adota hipótese **documentada** ou rejeita com erro descritivo sem
       `E####` — a decisão fica registrada em `docs/` e há teste que garante o invariante (nunca
       apresentar o mapeamento como regra oficial).
-- [ ] A persistência e `consultar_nfse`/`consultar_dps` devolvem NFS-e/DPS 1.02 com a versão
+- [x] A persistência e `consultar_nfse`/`consultar_dps` devolvem NFS-e/DPS 1.02 com a versão
       preservada; o estado sobrevive a reinício do processo.
-- [ ] As regras do catálogo seguem valendo para 1.02 com os patterns corretos (E0004 identificador
+- [x] As regras do catálogo seguem valendo para 1.02 com os patterns corretos (E0004 identificador
       42 posições admitindo CNPJ alfanumérico, E0006 ambiente, etc.), sem falsos negativos nem
       positivos.
-- [ ] Testes unitários e de integração cobrem emissão 1.02 (chave numérica e CNPJ alfanumérico) e
+- [x] Testes unitários e de integração cobrem emissão 1.02 (chave numérica e CNPJ alfanumérico) e
       regressão 1.00/1.01; 1.02 tratado como 1.01 é reprovado.
-- [ ] All `pre-commit` and `pre-push` sensors pass with zero errors.
+- [x] All `pre-commit` and `pre-push` sensors pass with zero errors.

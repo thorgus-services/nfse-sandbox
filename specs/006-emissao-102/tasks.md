@@ -88,7 +88,7 @@
       documento/DPS com `@versao="1.02"`; repetir leitura após reinício do processo/SQLite
       (reabrir o store) confirmando a versão literal preservada.
 
-- [ ] **T05:** Registrar em `docs/` as decisões AD-3 e AD-4 (nunca como regra oficial)
+- [x] **T05:** Registrar em `docs/` as decisões AD-3 e AD-4 (nunca como regra oficial)
   - **Files:** `docs/baseline.md`, `docs/notas-implementacao.md`
   - **Acceptance:**
     - Em `docs/baseline.md` (junto a §3.5 / "Geração de NFS-e"), registrar: (AD-3) para corpo 1.02
