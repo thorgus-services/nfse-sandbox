@@ -1,76 +1,84 @@
 # Current State
 - **Active Feature:** `specs/005-api` — Camada de API do Simulador
 - **SDD Phase:** `implementation`
-- **Progress:** 2/16 tasks completed (T01 + refino, T02)
-- **Last Commit:** T02 — `config.py` com `Settings` frozen e o padrão XMLDSig parametrizável
+- **Progress:** 3/16 tasks completed (T01 + refino, T02, T03)
+- **Last Commit:** T03 — persistência com NSU por inscrição + `nSeqEvento` (ports/store)
 
 ## Immediate Next Step
-`T03 - Extensão mínima da persistência` — `core/ports.py` + `core/store.py`
-(`RegistroNfse` ganha `inscricao`/`nsu`; `RegistroEvento` ganha `id` PK +
-`num_seq_evento` + `nsu` por inscrição; novos `por_inscricao`/`por_tipo_seq`). Atualiza os
-fakes/testes da 004 que o novo shape rasga.
+`T04 - Codificador de payload simétrico` — `src/nfse_sandbox/core/codec.py`
+(nova `codificar(xml) -> str` stdlib pura: UTF-8 → gzip → base64, inversa de
+`decodificar`; roundtrip com e sem prefixo `ds:`; rejeita entrada não-`str`;
+nenhuma regressão em `E1225`–`E1229`). Teste: `tests/unit/core/test_codec.py`.
 
-## Changes in This Cycle (T02 — `config.py`)
-- **`Settings` (frozen, fonte única):** campos e ordem do plano — `porta`, `db_path`,
-  `certs_dir`, `xsd_dir_101`, `xsd_dir_102`, `modo_mtls`, `aceita_dps_sem_assinatura`,
-  `versao_aplicativo` (default `simulador-1.0`, texto do exemplo do Contrato:71/85) e
-  `dsig: ConfigXmlDsig` (default `CONFIG_DSIG_DPS`). Nenhum default lido de ambiente ou
-  arquivo: `__main__.py`/`create_app` passam tudo explicitamente.
-- **Invariantes em `__post_init__` (só valores):** `porta` inteira (rejeita `bool`) entre
-  `PORTA_MINIMA`=1 e `PORTA_MAXIMA`=65535; flags estritamente `bool`; `db_path` precisa
-  nomear arquivo e ser absoluto; os três diretórios precisam ser `Path` absolutos;
-  `xsd_dir_101 != xsd_dir_102` (pacote duplo validaria leiaute errado em silêncio);
-  `versao_aplicativo` não vazia; `dsig` tem de ser `ConfigXmlDsig`.
-- **`ConfiguracaoInvalida(ValueError)` carrega `campo` + `motivo`.** Deliberadamente **sem**
-  atributo `codigo`: falha de configuração não pertence ao catálogo `E####` (que responde a
-  requisição) e `errors.py` não pode ver código forjado.
-- **Sem constantes de algoritmo hardcoded no core:** `CONFIG_DSIG_DPS` fixa RSA-SHA256 +
-  SHA256 + C14N 1.1 + transform enveloped, `atributo_id="Id"`,
-  `caminho_emitente=("infDPS","prest","CNPJ")`. A validação dos URIs continua sendo do
-  `ConfigXmlDsig` (dono do tipo) — nenhum `Settings` consegue carregar URI recusada.
-- **`exigir_recursos()` separa existência de valor:** `__post_init__` não toca disco (a
-  critério "não lê ambiente/arquivo na construção"), então `create_app` **precisa** chamá-la
-  antes de abrir SQLite/uvicorn: cobra `certs_dir`, `xsd_dir_101`, `xsd_dir_102` como
-  diretórios existentes, que `db_path` não seja diretório e que seu pai exista.
-- **Arquivos:** `src/nfse_sandbox/config.py` (novo), `tests/unit/test_config.py` (48 testes,
-  0.10s), `specs/005-api/tasks.md` (T02 marcado).
-- **Verificação:** `uv run pytest tests/unit/test_config.py -q` → **48 passed**;
-  `uv run pytest -q` → **247 passed**; `ruff check src tests` + `ruff format` limpos;
-  `ty check src tests` limpo; boundary de importação da 004 continua verde.
+## Changes in This Cycle (T03 — persistência da distribuição)
+- **`core/ports.py`:** `RegistroNfse` ganha `inscricao: str` + `nsu: int` e
+  `RegistroEvento` ganha `inscricao: str` + `num_seq_evento: int` (novos campos
+  **no fim** da lista, sem default — obrigatoriedade explícita). Invariantes novas
+  via `_exigir_inteiro_positivo`: `nsu >= 1` (antes `>= 0`) e `num_seq_evento >= 1`
+  (fonte: `tiposEventos_v1.01/1.02.xsd` — "nSeqEvento = 001" para evento único).
+- **Consultas novas (só isso, mais nada removido):** `NfseQueryPort.por_inscricao
+  (inscricao, nsu_apos, limite)` e `EventoQueryPort.por_inscricao(...)` +
+  `EventoQueryPort.por_tipo_seq(chave, codigo_evento, num_seq_evento)`.
+  `por_nfse`/`por_nsu`/`existe`/`por_chave`/`nsu_atual` mantidos.
+- **`core/store.py` — schema:** `nfse` + `inscricao`/`nsu` com
+  `UNIQUE (inscricao, nsu)`; `evento` troca a PK global `nsu` por **`id` PK
+  surrogate** + `inscricao`/`nsu`/`num_seq_evento`, com `UNIQUE (inscricao, nsu)` e
+  `UNIQUE (chave_ref, codigo_evento, num_seq_evento)`. Os dois `UNIQUE` já criam o
+  índice usado por `por_inscricao`/`por_tipo_seq` — nenhum `CREATE INDEX` extra.
+- **`id` não vaza para o core:** o registro não carrega a PK (seria sempre `None`
+  na entrada de `persistir`); `ORDER BY e.id` só aparece em `por_nsu`.
+- **`proximo_nsu(inscricao)` intacto** (atômico/monotônico por inscrição) e agora
+  usa o `_exigir_inscricao` compartilhado com `_exigir_lote`.
+- **`RegistroEvento` amarrado à NFS-e:** `persistir` verifica antes de inserir —
+  NFS-e ausente → `RegistroAusente("nfse", chave)`; inscrição diferente da NFS-e →
+  `RegistroInvalido("inscricao", ...)`. Sem isso o lote ADN mostraria um evento cujo
+  `NFSE` do mesmo NSU nunca chega.
+- **`EsquemaDesatualizado(RuntimeError)` + `PRAGMA user_version = 2`:**
+  `criar_esquema` continua idempotente, mas em banco da 004 (tabelas presentes e
+  versão ≠ 2) falta alto em vez de estourar `no such column` dentro de `persistir`.
+- **Validação de lote:** `_exigir_lote` rejeita `inscricao` vazia,
+  `nsu_apos < 0` e `limite < 1` (um `LIMIT` negativo no SQLite significa "sem
+  limite" — silenciosamente perigoso).
+- **Arquivos:** `src/nfse_sandbox/core/ports.py`, `src/nfse_sandbox/core/store.py`,
+  `tests/unit/core/test_ports.py`, `tests/integration/core/test_store.py`.
+- **Verificação:** `uv run pytest -q` → **278 passed** (era 247; +31);
+  `ruff check src tests` limpo, `ruff format --check` limpo nos 4 arquivos,
+  `ty check src tests scripts` limpo. Chaves de teste:
+  `_chave_variantes(pos, dig)` usa `Chave.build` sobre o corpo da `CHAVE` da 004 →
+  chaves 1.01 **distintas com DV válido** (não é vetor do contrato).
 
 ## Critical Context
-- **`config.py → core/signature.py` é aresta nova e intencional:** o `Settings` reusa o tipo
-  `ConfigXmlDsig` em vez de duplicar a lista de URIs. O sentido proibido (`core → config`)
-  não existe, e `signxml` continua importado só em `core/signature.py` — o teste de boundary
-  (`_EXCLUSIVOS`) continua verde porque `config.py` importa o módulo, não a biblioteca.
-- **O default do `dsig` é o da DPS recebida.** `verificar` usa `caminho_emitente` (varia por
-  documento: `infDPS`/`infEvento`); `assinar` usa `assinatura_uri`/`digest_uri`/
-  `canonicalizacao_uri`/`atributo_id`. T09/T15 derivam as variantes com
-  `dataclasses.replace` — não adicionar mais um `ConfigXmlDsig` ao `Settings`.
-- **`VersaoAplicativo` tem dois exemplos no contrato:** Sefin `simulador-1.0` (Contrato:71/85)
-  e ADN `1.0.0.0` (`adn-contribuinte.json`, schema `type: string, nullable` sem pattern). Um
-  único valor configurável atende os dois; nenhuma regex oficial restringe o formato.
-- **Caminhos absolutos são exigidos** justamente porque o CLI roda de qualquer cwd
-  (`docs/official/xsd/...` relativo só funcionaria a partir da raiz do repositório).
-  `__main__.py` (T15) deve resolver com `Path(...).resolve()` antes de construir.
-- **T15 vai esbarrar no whitelist do boundary test:** `_MODULOS_RAIZ` só conhece
-  `__init__`/`config`/`errors`; `app.py`, `__main__.py` e `api/` entram na extensão prevista
-  em T16 — se a suíte quebrar ao criar esses arquivos, a causa é essa, não o layout.
-- **39 códigos e a tabela código × contexto de T01 continuam em `errors.py`** (detalhe em
-  `design.md` §3.5): `resposta_sem_codigo` cobre os status sem `E####` de `consultar_nfse`/
-  `consultar_dps`/`verificar_dps`/`consultar_evento`; `distribuir_eventos_por_chave` só declara
-  200/404 no contrato, então separar o contexto ADN/NSU do ADN/chave é o caminho se T13
-  precisar distinguir.
-- **Sensor lê o índice:** `tasks.md`/`progress.md` precisam estar `git add`-ed antes do
-  `check --stage=pre-commit`.
+- **`nsu` deixou de ser identificador global** nas duas tabelas: todo escritor tem
+  de alocar via `NsuCommandPort.proximo_nsu(inscricao)` **do emitente**. T09 (comando
+  de emissão) e T09/T13 (evento) precisam da inscrição antes de persistir; a
+  E2241/E2243/E2245 continua sendo regra de conteúdo (`rules.py`), não índice.
+- **`nSeqEvento` é sequencial por (chave, tipo)** — o `UNIQUE` novo obriga T07/T09 a
+  **calcular o próximo seq** consultando `por_tipo_seq`/`por_nfse` em vez de fixar 1;
+  registrar o mesmo tipo/seq de novo levanta `sqlite3.IntegrityError` (traduzir, não
+  deixar vazar).
+- **NSU exclusivo na ADN:** `adn-contribuinte.json` — `/DFe/{NSU}` "documentos a
+  partir do NSU informado (**exclusive**)", e o `lote` booleano ("até o tamanho máximo
+  do lote" / "apenas um documento") é o que vira `limite` na consulta. Portanto
+  `por_inscricao(inscricao, nsu_apos=NSU, limite=1 se lote is False else máx)`.
+- **`por_nsu(nsu)` agora é ambíguo por construção** (mesmo NSU em inscrições
+  diferentes): devolve o evento de menor `id`. Mantido porque o design §3.2 o lista,
+  mas **a distribuição deve usar `por_inscricao`**.
+- **Os fakes de `tests/unit/core/test_ports.py` são o modelo de T09:** mesma
+  semântica (`nsu > nsu_apos`, ordenado por NSU, corte em `limite`), escritos à mão.
+- **Formatação do repositório:** um `ruff format src tests` no ciclo reformou 14
+  arquivos **alheios** ao T03 (principalmente newline final ausente em arquivos da
+  004/T01/T02) — revertido para manter o commit atômico. O HEAD **não** é
+  `ruff format`-clean; os sensores só rodam `ruff check`. Se quiser a varredura, ela
+  é um `chore` separado, não parte desta feature.
+- **Sensor lê o índice:** `tasks.md`/`progress.md` precisam estar `git add`-ed antes
+  do `check --stage=pre-commit`.
 
 ## Task Order
 1. ~~`errors.py` (catálogo/tradutor)~~ ✅ T01 (+ refino: textos oficiais, tabela explícita,
    `resposta_sem_codigo`)
 2. ~~`config.py` (Settings)~~ ✅ T02 (+ `exigir_recursos`, `CONFIG_DSIG_DPS`)
-3. `core/ports.py` + `core/store.py` (persistência: NSU por inscrição + num_seq_evento)
-   ← **próximo (T03)**
-4. `core/codec.py` (`codificar`)
+3. ~~`core/ports.py` + `core/store.py` (NSU por inscrição + `num_seq_evento`)~~ ✅ T03
+4. `core/codec.py` (`codificar`) ← **próximo (T04)**
 5. `core/rules.py` (regras E####)
 6. `core/nfse.py` (builder NFS-e)
 7. `core/eventos.py` (builder eventos)

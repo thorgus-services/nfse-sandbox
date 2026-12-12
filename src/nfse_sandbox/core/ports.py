@@ -11,7 +11,9 @@ value objects de ``core/ids.py`` e campos primitivos que o store converte para
 colunas SQLite. As entidades ricas e seus builders são da feature seguinte;
 quando chegarem, muda só o mapeamento, não estes ports.
 
-Design: ``specs/004-core/design.md`` §1.3 e §3.5.
+Design: ``specs/004-core/design.md`` §1.3 e §3.5; a extensão de distribuição
+(NSU por inscrição na NFS-e/evento e ``nSeqEvento``) vem de ``specs/005-api/design.md``
+§1.4 e §3.2.
 """
 
 from __future__ import annotations
@@ -42,21 +44,34 @@ def _exigir_inteiro_nao_negativo(valor: int, campo: str) -> None:
         raise RegistroInvalido(campo, "deve ser inteiro não negativo")
 
 
+def _exigir_inteiro_positivo(valor: int, campo: str) -> None:
+    if isinstance(valor, bool) or not isinstance(valor, int) or valor < 1:
+        raise RegistroInvalido(campo, "deve ser inteiro positivo")
+
+
 @dataclass(frozen=True)
 class RegistroNfse:
-    """Linha da tabela ``nfse``: chave de acesso, DPS de origem e XML emitido."""
+    """Linha da tabela ``nfse``: chave, DPS de origem, XML e o NSU distribuído.
+
+    ``inscricao`` é o documento do **emitente** — a chave da sequência de NSU da
+    distribuição ADN, que é por inscrição e não global (``UNIQUE`` no store).
+    """
 
     chave: Chave
     id_dps: IdDps
     versao: str
     xml: str
     dh_emissao: datetime
+    inscricao: str
+    nsu: int
 
     def __post_init__(self) -> None:
         _exigir_texto(self.versao, "versao")
         _exigir_texto(self.xml, "xml")
         if not isinstance(self.dh_emissao, datetime):
             raise RegistroInvalido("dh_emissao", "deve ser datetime")
+        _exigir_texto(self.inscricao, "inscricao")
+        _exigir_inteiro_positivo(self.nsu, "nsu")
 
 
 @dataclass(frozen=True)
@@ -75,17 +90,26 @@ class RegistroDps:
 
 @dataclass(frozen=True)
 class RegistroEvento:
-    """Linha da tabela ``evento``, identificada pelo NSU da distribuição."""
+    """Linha da tabela ``evento`` (PK surrogate ``id`` não exposta ao core).
+
+    ``nsu`` é o NSU **da inscrição** do emitente, portanto não identifica a linha
+    sozinho; ``num_seq_evento`` é o ``nSeqEvento`` do leiaute — o sequencial do
+    evento para o mesmo tipo na mesma NFS-e (``tiposEventos.xsd``).
+    """
 
     nsu: int
     chave_ref: Chave
     codigo_evento: str
     xml: str
+    inscricao: str
+    num_seq_evento: int
 
     def __post_init__(self) -> None:
-        _exigir_inteiro_nao_negativo(self.nsu, "nsu")
+        _exigir_inteiro_positivo(self.nsu, "nsu")
         _exigir_texto(self.codigo_evento, "codigo_evento")
         _exigir_texto(self.xml, "xml")
+        _exigir_texto(self.inscricao, "inscricao")
+        _exigir_inteiro_positivo(self.num_seq_evento, "num_seq_evento")
 
 
 @dataclass(frozen=True)
@@ -107,11 +131,17 @@ class NfseCommandPort(Protocol):
 
 
 class NfseQueryPort(Protocol):
-    """Leitura de NFS-e emitidas, por chave de acesso."""
+    """Leitura de NFS-e emitidas, por chave de acesso ou para a distribuição."""
 
     def por_chave(self, chave: Chave) -> RegistroNfse | None: ...
 
     def existe(self, chave: Chave) -> bool: ...
+
+    def por_inscricao(
+        self, inscricao: str, nsu_apos: int, limite: int
+    ) -> tuple[RegistroNfse, ...]:
+        """NFS-e da inscrição com ``nsu > nsu_apos``, em ordem de NSU (lote ≤ limite)."""
+        ...
 
 
 class DpsCommandPort(Protocol):
@@ -135,11 +165,29 @@ class EventoCommandPort(Protocol):
 
 
 class EventoQueryPort(Protocol):
-    """Leitura de eventos, por NFS-e de referência ou por NSU."""
+    """Leitura de eventos, por NFS-e de referência, por NSU ou por tipo/sequencial."""
 
     def por_nfse(self, chave: Chave) -> tuple[RegistroEvento, ...]: ...
 
-    def por_nsu(self, nsu: int) -> RegistroEvento | None: ...
+    def por_nsu(self, nsu: int) -> RegistroEvento | None:
+        """Evento mais antigo (menor ``id``) com aquele NSU, de qualquer inscrição.
+
+        Como o NSU é por inscrição, a distribuição usa ``por_inscricao``; este
+        atalho da 004 só responde quando o número basta para identificar a linha.
+        """
+        ...
+
+    def por_inscricao(
+        self, inscricao: str, nsu_apos: int, limite: int
+    ) -> tuple[RegistroEvento, ...]:
+        """Eventos da inscrição com ``nsu > nsu_apos``, em ordem de NSU (lote ≤ limite)."""
+        ...
+
+    def por_tipo_seq(
+        self, chave: Chave, codigo_evento: str, num_seq_evento: int
+    ) -> RegistroEvento | None:
+        """Evento do ``consultar_evento``: chave + tipo + ``nSeqEvento``."""
+        ...
 
 
 class NsuCommandPort(Protocol):
