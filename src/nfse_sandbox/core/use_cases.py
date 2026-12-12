@@ -38,7 +38,13 @@ from types import MappingProxyType
 from typing import Final
 
 from nfse_sandbox.core.eventos import InfosEvento, InfosSubstituicao
-from nfse_sandbox.core.ids import Chave, IdDps, Leiaute
+from nfse_sandbox.core.ids import (
+    Chave,
+    IdDps,
+    LacunaDvNaoDocumentada,
+    Leiaute,
+    calcular_dv,
+)
 from nfse_sandbox.core.nfse import EnderecoEmitente, InfosEmissao
 from nfse_sandbox.core.ports import (
     DpsCommandPort,
@@ -114,6 +120,9 @@ _LARGURA_NUMERO_NFSE: Final = 13
 _LARGURA_CODIGO_NUMERICO: Final = 9
 _LARGURA_CODIGO_EVENTO: Final = 6
 _LARGURA_CHAVE: Final = 50
+# Um ciclo de 11 códigos consecutivos cobre todos os restos do módulo 11 do DV; 32 tentativas
+# deixam folga para códigos que não variem de um em um (gerador da borda/teste).
+_TENTATIVAS_CODIGO_NUMERICO: Final = 32
 _LITERAL_CHAVE: Final = "NFS"
 _MASCARA_ANO_MES: Final = "%y%m"
 # Único leiaute gerado pelo simulador: 1.02 é validado e não emitido (design §1.9); 1.00 é
@@ -789,12 +798,12 @@ class ConsultaPorChave:
 def _corpo_da_chave(fatos: FatosDps, nsu: int, operacao: Operacao) -> str:
     """As 49 posições do corpo: município e inscrição do **emitente**, número = NSU distribuído.
 
-    A forma do ``Cód.Num.`` é conferida no uso, não na construção do cenário: chamar o gerador
-    uma vez a mais consumiria um código e o DV do NSU seguinte passaria a ser o do anterior.
+    O ``Cód.Num.`` vem da borda e é **repetido até o DV ser computável**: o módulo 11 oficial
+    tem restos sem clamp documentado (notas §3.2), então um código fixo ou sorteado uma única
+    vez deixaria ~3/11 dos NSUs sem chave. A forma é conferida a cada tentativa; a entropia
+    continua na borda, nunca aqui.
     """
-    codigo = operacao.codigo_numerico_da_chave()
-    _exigir_digitos(codigo, "codigo_numerico_da_chave", _LARGURA_CODIGO_NUMERICO)
-    return "".join(
+    prefixo = "".join(
         (
             fatos.municipio_emissor,
             _AMBIENTE_SEFIN,
@@ -802,8 +811,20 @@ def _corpo_da_chave(fatos: FatosDps, nsu: int, operacao: Operacao) -> str:
             fatos.documento_emitente.zfill(_LARGURA_INSCRICAO),
             str(nsu).zfill(_LARGURA_NUMERO_NFSE),
             operacao.agora.strftime(_MASCARA_ANO_MES),
-            codigo,
         )
+    )
+    for _ in range(_TENTATIVAS_CODIGO_NUMERICO):
+        codigo = operacao.codigo_numerico_da_chave()
+        _exigir_digitos(codigo, "codigo_numerico_da_chave", _LARGURA_CODIGO_NUMERICO)
+        corpo = prefixo + codigo
+        try:
+            calcular_dv(corpo)
+        except LacunaDvNaoDocumentada:
+            continue
+        return corpo
+    raise RegistroInvalido(
+        "codigo_numerico_da_chave",
+        f"nenhum dos {_TENTATIVAS_CODIGO_NUMERICO} códigos gerados tem DV computável",
     )
 
 

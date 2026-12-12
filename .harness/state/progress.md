@@ -1,82 +1,86 @@
 # Current State
 - **Active Feature:** `specs/005-api` — Camada de API do Simulador
 - **SDD Phase:** `implementation`
-- **Progress:** 14/16 tasks completed (T01–T14 + refino)
-- **Last Commit:** T14 — `api/parametrizacao.py` (dataset frozen + loader + 6 rotas read-only),
-  `api/models.py` (`Beneficio.tipoReducaoBC` opcional) e
-  `tests/integration/api/test_parametrizacao.py` (27 casos)
+- **Progress:** 15/16 tasks completed (T01–T15)
+- **Last Commit:** T15 — `app.py` (composition root único), `__main__.py` (CLI + uvicorn),
+  `tls.py` (protocolo que publica `client_cert` no escopo ASGI),
+  `tests/integration/test_app.py` (10 casos) e o fechamento das duas lacunas de borda
+  (422 do FastAPI e `LeiauteEmissaoNaoSuportado`).
 
 ## Immediate Next Step
-`T15 - Composition root e CLI` — `src/nfse_sandbox/app.py` + `src/nfse_sandbox/__main__.py` +
-`tests/integration/test_app.py`. Pontos de partida deixados prontos:
+`T16 - Boundary de importação revalidado + verificação final` —
+`tests/unit/core/test_import_boundary.py` (estender) + `tests/unit/api/test_import_boundary.py`.
+O teste de boundary existente já foi ajustado no T15 só para aceitar os novos módulos-raiz
+(`app`, `__main__`, `tls`) na whitelist; falta a parte de T16:
 
-- `parametrizacao.carregar_parametrizacao()` devolve `Parametrizacoes` (mapping congelado por
-  município) com `ParametrizacaoDoMunicipio.cenario` (`prazo_cancelamento_dias`,
-  `limite_valor_cancelamento` em `Decimal`) e `situacao_emissao_padrao...`; o root deve chamá-lo
-  **uma vez** e injetar `parametrizacao.DependenciasParametrizacao` no router, além de montar
-  `rules.ParametrizacaoMunicipal` a partir do mesmo objeto (conveniência `tipos_beneficio` =
-  `{numero_beneficio: str(tipo_beneficio)}`).
-- Router novo já sai com o prefixo `/parametrizacao` (root inclui **sem** prefixo extra). O Sefin
-  continua sendo montado em `/SefinNacional` **e** `/API/SefinNacional`; o ADN já tem
-  `/contribuintes` no próprio router.
-- **Lacuna de 422 continua aberta:** `RequestValidationError` (body faltando, path não-inteiro
-  como `/DFe/abc` ou `codigoMunicipio=abc`) ainda responde `{"detail": [...]}`; o T15 precisa do
-  handler que monta o corpo do contrato via `errors.py` — inclui as rotas de parametrização.
-- **`LeiauteEmissaoNaoSuportado` sem código** continua caindo em 500; o T15 deve criar
-  `MotivoSemCodigo` (400/422 descritivo) em `errors.py`.
-- `core/store.conectar` usa `check_same_thread=True`; a composição do T15 precisa abrir a conexão
-  com `check_same_thread=False` ou por requisição (os testes de T12/T13/T14 abrem à mão).
+- Estender as regras: `api → core` unidirecional, `core/` sem `api`/FastAPI/pydantic,
+  `apps` puros, `sqlite3` só em `core/store.py`, `lxml` só em `core/xsd.py`, `signxml` só em
+  `core/signature.py`, `cryptography` só em `certs/`, pydantic só em `api/models.py`. Acrescentar
+  `uvicorn` como dependência exclusiva de `tls.py` + `__main__.py` (`app.py` importa FastAPI, não
+  uvicorn) e garantir que `app.py`/`__main__.py` não sejam importados pelo `core`.
+- Criar `tests/unit/api/test_import_boundary.py` (o T16 lista o arquivo como novo).
+- Verificação final: `uv run task lint`, `uv run task typecheck`, `uv run task test` e
+  `node .harness/cli.mjs check --stage=pre-push`; depois marcar os critérios globais do
+  `spec.md` e abrir o PR (a feature fica 16/16).
 
-## Changes in This Cycle (T14 — parametrização read-only)
-- **`src/nfse_sandbox/api/parametrizacao.py` (novo, 796 linhas):** o dono do shape de
-  `data/parametrizacao.json`. Dataclasses frozen (`Vigencia [inicio, fim)`, `Convenio`,
-  `CenarioDeRegra`, `AliquotaParametrizada`, `RegimeEspecialParametrizado`,
-  `RetencaoServicoParametrizado`, `RetencaoMunicipalParametrizada`,
-  `ArtigoSextoParametrizado`, `RetencoesParametrizadas`, `BeneficioParametrizado`,
-  `ParametrizacaoDoMunicipio`, `Parametrizacoes` com `MappingProxyType`). O loader
-  `carregar_parametrizacao()` lê o recurso **uma vez** (root/T15); nenhum handler toca disco.
-  As 6 rotas (`convenio`, `aliquota`, `historicoaliquotas`, `regimes_especiais`, `retencoes`,
-  `beneficio`) validam `codigoMunicipio` (7 dígitos → 400, ausente do dataset → 404),
-  `competencia` (`models.competencia_permitida` + `fromisoformat` → 400; sem fuso assume
-  `-03:00`) e `numeroBeneficio` (14 dígitos → 400). Vigência é `[inicio, fim)`; consultas
-  filtram histórico/serviços pela competência.
-- **`api/models.py` (1 campo + docstring):** `Beneficio.tipoReducaoBC` passa a
-  `TipoReducaoBaseDeCalculo | None = None`. Justificativa: o dataset só tem benefícios de
-  isenção (1) e alíquota diferenciada (4), que não são redução de BC (`null`); nem o contrato do
-  simulador nem o swagger oficial declaram `required` para o campo. A borda serializa com
-  `model_dump(exclude_none=True)` — a chave fica **ausente** (nunca `null` num `$ref`).
-- **`tests/integration/api/test_parametrizacao.py` (27 casos, novo):** dataset real carregado
-  uma vez e injetado; cada corpo validado pelo schema pydantic (`extra="forbid"`). Cobre casing
-  exato de `ParametrosConfiguracaoConvenio` (incluindo o erro `permiteAproveitametoDeCreditos`),
-  o campo nulo omitido do município não aderente, alíquota vigente 2026 × encerrada 2024, data
-  simples e date-time com/sem fuso, histórico em ordem, regime encerrado só em competência
-  histórica, retenções do artigo 6º e municipais filtradas, benefício isenção/alíquota
-  diferenciada/encerrado, e os 400/404 de forma e ausência; POST → 405.
-- **Verificação:** `uv run pytest -q` → **946 passed** (era 919; +27); `ruff check`/`ty check`
-  limpos; `ruff format` aplicado só em `parametrizacao.py` (o restante do repo não é
-  format-clean — memória `ruff-format-nao-aplicado-ao-repo`).
+## Changes in This Cycle (T15 — composition root + CLI + mTLS real)
+- **`src/nfse_sandbox/app.py` (novo, ~520 linhas):** `create_app(settings)` é o único ponto que
+  instancia infraestrutura. Abre o SQLite com `store.conectar(..., mesma_thread=False)`, cria o
+  esquema, carrega `carregar_validadores`, `carregar_parametrizacao()` + `municipios.json`/
+  `servicos.json`, lê o material de assinatura do `certs_dir`, monta `Resposta`/`Regras`/
+  `Operacao`, os repositórios e injeta `DependenciasSefin`/`DependenciasAdn`/
+  `DependenciasParametrizacao`. Monta o router Sefin em `/SefinNacional` **e**
+  `/API/SefinNacional`, o ADN em `/contribuintes` e a parametrização em `/parametrizacao`.
+  O lifespan fecha a conexão. O `Cód.Num.` vem de um contador (`count()`), pois o core agora
+  repete a chamada até o DV ser computável.
+- **`src/nfse_sandbox/__main__.py` (novo):** CLI `--port --db --reset --no-mtls --certs-dir`;
+  cria o diretório do banco, `apagar_banco` remove `.db`/`-wal`/`-shm`, `settings_da_cli` monta
+  `Settings` (XSDs em `docs/official/xsd/1.01|1.02` a partir da raiz do repo) e
+  `opcoes_do_servidor` devolve HTTP puro ou HTTPS com `ssl_cert_reqs=ssl.CERT_OPTIONAL`,
+  `servidor.crt`/`servidor.key`, `ca.crt` quando existe e `http="nfse_sandbox.tls:..."`.
+- **`src/nfse_sandbox/tls.py` (novo):** `H11ProtocolComCertificado` captura o certificado em
+  `connection_made` (`getpeercert(binary_form=True)` → PEM) e injeta `scope["client_cert"]`
+  envolvendo o app em `handle_events`. Sem isso o uvicorn 0.56.0 autentica o cliente mas apaga
+  o par da conexão, e `api/deps` responderia `E1209`/`E2210` em toda chamada mTLS.
+- **`core/use_cases.py` (`_corpo_da_chave`):** tenta até 32 `Cód.Num.` da borda e só devolve o
+  corpo quando `ids.calcular_dv` não cai na lacuna oficial (resto 0/1/10). A entropia continua
+  na borda; o core não sorteia. Sem isso o contador do root falharia ~3/11 das emissões com
+  `LacunaDvNaoDocumentada`.
+- **`core/store.py`:** `conectar(caminho, *, mesma_thread=True)`; o root usa `False` porque os
+  handlers síncronos rodam no threadpool do Starlette.
+- **`errors.py` + `api/sefin.py` + `api/models.py` (testes):** novos `MotivoSemCodigo`
+  `EMISSAO_INVALIDA`, `EVENTO_POST_INVALIDO` e `LEIAUTE_NAO_SUPORTADO` (textos oficiais do
+  swagger Sefin). `_erro_de_emissao` traduz `LeiauteEmissaoNaoSuportado` em 400 sem código
+  (antes caía em 500). O handler global de `RequestValidationError` do `app.py` monta o corpo
+  do contrato: ADN → `E999`, parâmetros de parametrização → `{"mensagem": ...}`, Sefin →
+  `erros[]`/`erro` pelo contexto da rota (POST emissão 400, evento POST 400, evento GET 422).
+- **`tests/integration/test_app.py` (10 casos):** rotas das três bases, emissão mTLS 201 com
+  estado sobrevivendo a reabrir o banco, ausência de certificado (403 `E1209`), `--no-mtls`
+  emitindo com ator da DPS e registrando evento com ator do pedido, validação global nos três
+  shapes, leiaute 1.02 → 400 sem código, `--reset`, opções `OPTIONAL`, PEM do transporte e
+  material de assinatura ausente. `tests/unit/core/test_use_cases.py` ganhou o caso do retry.
+- **Verificação:** `uv run pytest -q` → **960 passed**; `ruff check`/`ty check` limpos. Smoke
+  real com uvicorn: sem certificado → 200/403 `E1209`/400 `E2210` em JSON (sem falha de
+  handshake); com certificado → 201 na emissão e 200 na distribuição ADN.
 
 ## Critical Context
-- **`exclude_none` é local a este router.** Os routers Sefin/ADN continuam emitindo `null` onde o
-  contrato declara `nullable: true` (`DataHoraGeracao`, `mensagem`). A parametrização omite
-  qualquer campo sem valor porque o contrato não declara `required` e `tipoReducaoBC` é `$ref`
-  (não aceita `null`). Não copie `exclude_none` para os outros routers sem revisar o exemplo.
-- **Competência: regex não basta.** `models.competencia_permitida` aceita mês/dia impossíveis
-  (`2026-13-01`, `2026-02-30`); `_competencia` embrulha `fromisoformat` e traduz `ValueError`
-  em 400 — sem isso a rota daria 500. Data sem fuso é interpretada em `-03:00` (fuso do leiaute
-  e de todo o dataset).
-- **`codigoServico` é busca exata.** O dataset só tem `c_trib_nac` de 6 dígitos; o «código
-  completo do serviço» que o contrato cita como alternativa não tem formato documentado, então
-  qualquer outro valor resulta em 404 — não invente validação de forma.
-- **`codigoMunicipio` não-inteiro continua 422.** `/parametrizacao/abc/convenio` morre no pydantic
-  do FastAPI (`{"detail": [...]}`); só o handler de `RequestValidationError` do T15 fecha isso.
-  Um inteiro com 6/8 dígitos já é 400 do próprio router.
-- **Município `3304557` é o 404 proposital:** está em `municipios.json` e fora de
-  `parametrizacao.json` (T08). O loader devolve `None` para ele; não o adicione ao dataset.
-- **`tipoReducaoBC` agora é opcional no modelo.** Não volte a torná-lo obrigatório sem dar valor
-  ao dataset — a semântica dos valores 1|2 não está documentada em nenhuma fonte local.
-- **Dataset é só leitura:** nenhum POST/write e nenhuma escrita de volta em `data/`; o loader não
-  valida enums (isso é coberto por `tests/unit/data/test_carga.py`, T08).
+- **Convenção do `certs_dir` (T15):** `emitente.crt`/`emitente.key` assinam os documentos
+  gerados; `servidor.crt`/`servidor.key` fazem o handshake; `ca.crt` é o bundle de verificação
+  do cliente quando existe. O `create_app` falha com `ConfiguracaoInvalida` se o par do
+  emitente não existir — mesmo em `--no-mtls` (o simulador sempre assina).
+- **O 422 cru do FastAPI não existe mais na API montada:** o handler global devolve 400 (não
+  422) para corpo/path inválidos, porque o contrato declara 400 nas operações afetadas; o único
+  422 preservado é o GET de evento (`REGRA_DE_NEGOCIO_EVENTO`). Parametrização devolve
+  `{"mensagem": "Requisição inválida."}` — os seis schemas permitem `mensagem`.
+- **`_titular_do_payload` (no-mtls) escolhe pelo elemento raiz:** `pedRegEvento` → autor do
+  pedido; qualquer outra raiz → emitente da DPS. Consultas sem corpo continuam exigindo
+  certificado (401 `E1209`) nesse modo — limitação esperada do `--no-mtls`.
+- **Ficha do emitente é sintética:** nome `Emitente {documento}`, endereço fixo
+  (`Rua do Simulador, 100, Centro`, CEP `01001000`) e UF derivada dos dois primeiros dígitos do
+  código IBGE. `data/` fornece só município, descrição do serviço e tipo de benefício.
+- **`TAMANHO_MAXIMO_DO_LOTE = 50`** é escolha do simulador (nem contrato nem swagger fixam).
+- **`_MODULOS_RAIZ` do boundary já aceita `app`/`__main__`/`tls`;** o T16 ainda precisa criar as
+  regras de dependência exclusiva (`uvicorn`, FastAPI só na borda) e o teste de `api/`.
 - **Sensor lê o índice:** `tasks.md`/`progress.md` precisam estar `git add`-ed antes do
   `check --stage=pre-commit`.
 
@@ -95,5 +99,5 @@
 12. ~~`api/sefin.py`~~ ✅ T12
 13. ~~`api/adn.py` (router ADN)~~ ✅ T13
 14. ~~`api/parametrizacao.py` (router read-only)~~ ✅ T14
-15. `app.py` + `__main__.py` (composition root + CLI) ← **próximo (T15)**
-16. Boundary de importação + verificação final
+15. ~~`app.py` + `__main__.py` (composition root + CLI)~~ ✅ T15
+16. Boundary de importação + verificação final ← **próximo (T16)**
