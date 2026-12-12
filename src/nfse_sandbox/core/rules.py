@@ -1039,7 +1039,9 @@ class InscricaoAutorizada:
         _exigir_texto(self.inscricao, "inscricao")
         permitidos = (_CONSULTA_CERTIFICADO, _CONSULTA_CNPJ_BASE)
         if self.tipo_consulta not in permitidos:
-            raise ValueError(f"tipo_consulta de distribuição inesperado: {self.tipo_consulta!r}")
+            raise ValueError(
+                f"tipo_consulta de distribuição inesperado: {self.tipo_consulta!r}"
+            )
 
 
 def autorizar_distribuicao(
