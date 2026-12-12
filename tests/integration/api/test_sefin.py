@@ -43,7 +43,12 @@ from nfse_sandbox.certs.generate import (
 from nfse_sandbox.config import CONFIG_DSIG_DPS
 from nfse_sandbox.core import codec, rules, store
 from nfse_sandbox.core.eventos import construir_evento, construir_pedido_substituicao
-from nfse_sandbox.core.ids import Chave, LacunaMapeamentoAlfanumerico, Leiaute
+from nfse_sandbox.core.ids import (
+    Chave,
+    IdDps,
+    LacunaMapeamentoAlfanumerico,
+    Leiaute,
+)
 from nfse_sandbox.core.nfse import (
     EnderecoEmitente,
     construir_nfse,
@@ -60,7 +65,7 @@ from nfse_sandbox.core.use_cases import (
     Regras,
     Resposta,
 )
-from nfse_sandbox.core.xsd import ValidadoresXml, carregar_validadores
+from nfse_sandbox.core.xsd import SchemaInvalido, ValidadoresXml, carregar_validadores
 from nfse_sandbox.errors import (
     CATALOGO,
     SEM_CODIGO,
@@ -79,6 +84,9 @@ _DIR_102: Final = _RAIZ / "docs" / "official" / "xsd" / "1.02"
 _NAMESPACE: Final = "http://www.sped.fazenda.gov.br/nfse"
 _CNPJ: Final = "11222333000181"
 _CNPJ_TERCEIRO: Final = "99887766000155"
+# CNPJ tipo C da NT 009: `TSCNPJ` 1.02 aceita `[0-9A-Z]{14}`, mas o DV alfanumérico não tem
+# regra escrita (AD-3) — a emissão 1.02 com ele é rejeitada sem forjar `E####`.
+_CNPJ_ALFANUMERICO: Final = "1122233300018A"
 _MUNICIPIO: Final = "3550308"
 _INSCRICAO: Final = _CNPJ.zfill(14)
 _VERSAO_APLICATIVO: Final = "simulador-1.0"
@@ -146,10 +154,15 @@ def _id_dps(numero: str = "100") -> str:
     return f"DPS{_MUNICIPIO}2{_CNPJ}00001{numero.zfill(15)}"
 
 
-def _dps(*, tp_amb: str = "2", dh_emi: str = "2026-12-01T12:00:00-03:00") -> str:
-    """DPS 1.01 válida no pacote XSD e nas regras de emissão (emitente = prestador)."""
+def _dps(
+    *,
+    tp_amb: str = "2",
+    dh_emi: str = "2026-12-01T12:00:00-03:00",
+    versao: str = "1.01",
+) -> str:
+    """DPS válida no pacote da versão e nas regras de emissão (emitente = prestador)."""
     return (
-        f'<DPS xmlns="{_NAMESPACE}" versao="1.01">'
+        f'<DPS xmlns="{_NAMESPACE}" versao="{versao}">'
         f'<infDPS Id="{_id_dps()}">'
         f"<tpAmb>{tp_amb}</tpAmb>"
         f"<dhEmi>{dh_emi}</dhEmi>"
@@ -168,6 +181,52 @@ def _dps(*, tp_amb: str = "2", dh_emi: str = "2026-12-01T12:00:00-03:00") -> str
         "<valores><vServPrest><vServ>100.00</vServ></vServPrest>"
         "<trib><tribMun><tribISSQN>1</tribISSQN><tpRetISSQN>1</tpRetISSQN></tribMun>"
         "<totTrib><indTotTrib>0</indTotTrib></totTrib></trib></valores>"
+        "</infDPS></DPS>"
+    )
+
+
+def _dps_102(
+    *,
+    cnpj: str = _CNPJ,
+    serie: str = "1",
+    ibscbs: bool = True,
+) -> str:
+    """DPS 1.02 válida no pacote XSD: ``finNFSe``/``indDest`` obrigatórios e ``IBSCBS`` opcional.
+
+    O ``IBSCBS`` declarado (``TCRTCInfoIBSCBS`` mínimo: CST de 3 e cClassTrib de 6 dígitos) é
+    preservado pela DPS embutida na NFS-e (design 006 AD-4). O ``Id`` usa o ``Tp.Inscr.`` "2"
+    (CNPJ) porque ``TSIdDPS`` 1.02 só admite ``2[0-9A-Z]{14}`` do lado CNPJ.
+    """
+    id_dps = f"DPS{_MUNICIPIO}2{cnpj}{serie.zfill(5)}{'100'.zfill(15)}"
+    grupo_ibscbs = (
+        "<IBSCBS><valores><trib><CST>000</CST>"
+        "<cClassTrib>000000</cClassTrib></trib></valores></IBSCBS>"
+        if ibscbs
+        else ""
+    )
+    return (
+        f'<DPS xmlns="{_NAMESPACE}" versao="1.02">'
+        f'<infDPS Id="{id_dps}">'
+        "<tpAmb>2</tpAmb>"
+        "<dhEmi>2026-12-01T12:00:00-03:00</dhEmi>"
+        "<verAplic>SIMULADOR-0.1.0</verAplic>"
+        f"<serie>{serie}</serie>"
+        "<nDPS>100</nDPS>"
+        "<dCompet>2026-12-01</dCompet>"
+        "<tpEmit>1</tpEmit>"
+        "<finNFSe>0</finNFSe>"
+        f"<cLocEmi>{_MUNICIPIO}</cLocEmi>"
+        f"<prest><CNPJ>{cnpj}</CNPJ>"
+        "<regTrib><opSimpNac>1</opSimpNac><regEspTrib>0</regEspTrib></regTrib>"
+        "</prest>"
+        "<indDest>0</indDest>"
+        f"<serv><locPrest><cLocPrestacao>{_MUNICIPIO}</cLocPrestacao></locPrest>"
+        "<cServ><cTribNac>010101</cTribNac>"
+        "<xDescServ>Servico sintetico de exemplo</xDescServ></cServ></serv>"
+        "<valores><vServPrest><vServ>100.00</vServ></vServPrest>"
+        "<trib><tribMun><tribISSQN>1</tribISSQN><tpRetISSQN>1</tpRetISSQN></tribMun>"
+        "<totTrib><indTotTrib>0</indTotTrib></totTrib></trib></valores>"
+        f"{grupo_ibscbs}"
         "</infDPS></DPS>"
     )
 
@@ -341,6 +400,7 @@ class Bancada:
     cliente: TestClient
     conexao: sqlite3.Connection
     sequencia: store.SequenciaNsuSqlite
+    dps: store.RepositorioDpsSqlite
     emissor: MaterialCertificado
 
 
@@ -412,7 +472,7 @@ def _montar(
     app = _aplicacao(dependencias)
     app.add_middleware(_CertificadoNoEscopo, certificado=certificado)
     with TestClient(app) as cliente:
-        yield Bancada(cliente, conexao, sequencia, emissor)
+        yield Bancada(cliente, conexao, sequencia, dps, emissor)
     conexao.close()
 
 
@@ -592,6 +652,89 @@ def test_emissao_sem_certificado_devolve_E1209(montar) -> None:
             f"{_BASE}/nfse", json={"dpsXmlGZipB64": codec.codificar(_dps())}
         )
         _conferir_rejeicao(resposta, 403, "E1209")
+
+
+@pytest.mark.parametrize(
+    ("dps", "versao", "leiaute"),
+    [
+        (_dps_102(), "1.02", Leiaute.V1_02),
+        (_dps(), "1.01", Leiaute.V1_01),
+        (_dps(versao="1.00"), "1.00", Leiaute.V1_01),
+    ],
+)
+def test_emissao_valida_cruzado_so_no_pacote_da_versao(
+    montar, validadores, dps: str, versao: str, leiaute: Leiaute
+) -> None:
+    """201 na versão da DPS; o XML só valida no pacote dela (o outro rejeita o `@versao`).
+
+    ``ValidadoresXml`` escolhe o pacote pelo ``@versao`` da raiz; forçar o literal da outra
+    versão é a única alça que o loader expõe para provar a rejeição cruzada sem duplicar o
+    carregamento dos XSDs.
+    """
+    outra = "1.01" if versao == "1.02" else "1.02"
+    with montar() as bancada:
+        corpo = _emitir(bancada, dps)
+        assert corpo["idDps"] == _id_dps()
+        assert corpo["versaoAplicativo"] == _VERSAO_APLICATIVO
+        assert len(corpo["chaveAcesso"]) == 50
+        chave = Chave.parse(f"NFS{corpo['chaveAcesso']}", leiaute)
+        assert chave.dv_verificado
+        if versao == "1.02":
+            assert chave.corpo[40:45] == "00001"
+        xml = codec.decodificar(corpo["nfseXmlGZipB64"])
+        assert f'versao="{versao}"' in xml[:200]
+        if versao == "1.02":
+            assert "<IBSCBS><valores><trib><CST>000</CST>" in xml
+        validadores.validar(xml)
+        with pytest.raises(SchemaInvalido):
+            validadores.validar(
+                xml.replace(f'versao="{versao}"', f'versao="{outra}"', 1)
+            )
+        models.NFSePostResponseSucesso.model_validate(corpo)
+
+
+def test_emissao_102_persiste_versao_e_sobrevive_ao_reabrir(
+    montar, validadores
+) -> None:
+    """A coluna ``versao`` guarda o literal ``1.02`` e sobrevive a reabrir o SQLite."""
+    with montar() as primeira:
+        corpo = _emitir(primeira, _dps_102())
+        registro = primeira.dps.por_id(IdDps.parse(corpo["idDps"], Leiaute.V1_02))
+        assert registro is not None
+        assert registro.versao == "1.02"
+    with montar() as segunda:
+        nfse = segunda.cliente.get(f"{_BASE}/nfse/{corpo['chaveAcesso']}")
+        assert nfse.status_code == 200
+        xml = codec.decodificar(nfse.json()["nfseXmlGZipB64"])
+        assert xml.startswith(f'<NFSe xmlns="{_NAMESPACE}" versao="1.02">')
+        validadores.validar(xml)
+        dps = segunda.cliente.get(f"{_BASE}/dps/{corpo['idDps']}")
+        assert dps.status_code == 200
+        registro = segunda.dps.por_id(IdDps.parse(corpo["idDps"], Leiaute.V1_02))
+        assert registro is not None
+        assert registro.versao == "1.02"
+        assert registro.xml.lstrip().startswith("<DPS")
+        assert 'versao="1.02"' in registro.xml
+        assert registro.chave is not None
+        assert registro.chave.valor == f"NFS{corpo['chaveAcesso']}"
+
+
+def test_emissao_102_com_cnpj_alfanumerico_devolve_400_sem_escrever(montar) -> None:
+    """CNPJ tipo C: o DV alfanumérico não tem regra escrita, então a emissão rejeita (AD-3).
+
+    O certificado sintético de `certs/generate.py` só carrega CNPJ numérico e o assinante tem de
+    ser o prestador, então a DPS vai sem assinatura sob `aceita_dps_sem_assinatura` — o gate do
+    assinante sai do caminho e o CNPJ alfanumérico chega ao cálculo do DV.
+    """
+    with montar(aceita_dps_sem_assinatura=True) as bancada:
+        resposta = bancada.cliente.post(
+            f"{_BASE}/nfse",
+            json={"dpsXmlGZipB64": codec.codificar(_dps_102(cnpj=_CNPJ_ALFANUMERICO))},
+        )
+        _conferir_sem_codigo(resposta, 400, MotivoSemCodigo.EMISSAO_INVALIDA)
+        assert "mapeamento alfanumérico" in _mensagem(resposta.json())["complemento"]
+        assert bancada.conexao.execute("SELECT COUNT(*) FROM nfse").fetchone()[0] == 0
+        assert bancada.conexao.execute("SELECT COUNT(*) FROM dps").fetchone()[0] == 0
 
 
 def test_emissao_com_cnpj_alfanumerico_devolve_400_sem_codigo() -> None:
