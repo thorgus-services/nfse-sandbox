@@ -136,7 +136,7 @@
     - Teste unitário: (de)serialização dos campos exatos de cada shape; entrada inválida leva a
       422; nenhum `core/` importa `api/models.py` (boundary).
 
-- [ ] **T11:** Extração de ator — `api/deps.py`
+- [x] **T11:** Extração de ator — `api/deps.py`
   - **Files:** `src/nfse_sandbox/api/deps.py`, `tests/unit/api/test_deps.py`
   - **Acceptance:**
     - Extrai o ator (CNPJ/CPF) do certificado de cliente via extensão `otherName` OID
