@@ -43,7 +43,7 @@ from nfse_sandbox.certs.generate import (
 from nfse_sandbox.config import CONFIG_DSIG_DPS
 from nfse_sandbox.core import codec, rules, store
 from nfse_sandbox.core.eventos import construir_evento, construir_pedido_substituicao
-from nfse_sandbox.core.ids import Chave, Leiaute
+from nfse_sandbox.core.ids import Chave, LacunaMapeamentoAlfanumerico, Leiaute
 from nfse_sandbox.core.nfse import (
     EnderecoEmitente,
     construir_nfse,
@@ -64,6 +64,8 @@ from nfse_sandbox.core.xsd import ValidadoresXml, carregar_validadores
 from nfse_sandbox.errors import (
     CATALOGO,
     SEM_CODIGO,
+    BaseResposta,
+    ContextoErro,
     MotivoSemCodigo,
     formatar_instante,
 )
@@ -590,6 +592,23 @@ def test_emissao_sem_certificado_devolve_E1209(montar) -> None:
             f"{_BASE}/nfse", json={"dpsXmlGZipB64": codec.codificar(_dps())}
         )
         _conferir_rejeicao(resposta, 403, "E1209")
+
+
+def test_emissao_com_cnpj_alfanumerico_devolve_400_sem_codigo() -> None:
+    base = BaseResposta(
+        contexto=ContextoErro.EMISSAO,
+        versao_aplicativo=_VERSAO_APLICATIVO,
+        agora=_AGORA,
+    )
+    resposta = sefin._erro_de_emissao(
+        LacunaMapeamentoAlfanumerico("1122233300018A"), base
+    )
+    assert resposta.status == 400
+    mensagem = _mensagem(resposta.corpo)
+    assert "codigo" not in mensagem
+    situacao = SEM_CODIGO[MotivoSemCodigo.EMISSAO_INVALIDA]
+    assert mensagem["descricao"] == situacao.descricao
+    assert "mapeamento alfanumérico" in mensagem["complemento"]
 
 
 # --------------------------------------------------------------------------------- consultas

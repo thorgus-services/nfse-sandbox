@@ -318,7 +318,7 @@ def test_leiaute_nao_suportado_devolve_400_sem_codigo_ficticio() -> None:
         versao_aplicativo=_VERSAO_APLICATIVO,
         agora=datetime(2026, 12, 12, 9, 0, tzinfo=timezone(timedelta(hours=-3))),
     )
-    resposta = sefin._erro_de_emissao(LeiauteEmissaoNaoSuportado("1.02"), base)
+    resposta = sefin._erro_de_emissao(LeiauteEmissaoNaoSuportado("9.99"), base)
     assert resposta.status == 400
     assert "codigo" not in resposta.corpo["erros"][0]
 
