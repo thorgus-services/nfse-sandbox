@@ -1,7 +1,7 @@
 """Codec de payloads ``gzip + base64`` — stdlib puro, sem I/O.
 
-O contrato da NFS-e Nacional recebe o XML compactado em gzip e codificado em
-base64 (``*XmlGZipB64``). ``decodificar`` desfaz a codificação e devolve o
+O contrato da NFS-e Nacional transporta o XML compactado em gzip e codificado
+em base64 (``*XmlGZipB64``). ``decodificar`` desfaz a codificação e devolve o
 texto XML, recusando cada cenário com o código correspondente do contrato:
 
 - ``E1225`` — base64 ou gzip inválido (payload não é gzip+base64).
@@ -12,10 +12,22 @@ texto XML, recusando cada cenário com o código correspondente do contrato:
 Fontes: ``docs/nfse-nacional-simulador.openapi.yaml`` (códigos ``E1225`` a
 ``E1229``) e ``specs/004-core/design.md`` §3.1.
 
-Decisão de implementação (não norma): o bloco ``ds:Signature`` do XMLDSig é
-legítimo e usa o prefixo ``ds:``; por isso a varredura de ``E1228`` tem uma
-whitelist explícita do prefixo sancionado ``ds`` e do namespace padrão (prefixo
-vazio, usado pelos elementos do próprio documento).
+``codificar`` é a inversa exata (UTF-8 → gzip → base64) e produz
+``nfseXmlGZipB64``/``eventoXmlGZipB64``/``ArquivoXml`` das respostas.
+
+Decisões de implementação (não norma):
+
+- O bloco ``ds:Signature`` do XMLDSig é legítimo e usa o prefixo ``ds:``; por
+  isso a varredura de ``E1228`` tem uma whitelist explícita do prefixo
+  sancionado ``ds`` e do namespace padrão (prefixo vazio, usado pelos elementos
+  do próprio documento).
+- A validação de conteúdo vive só no lado da leitura. ``codificar`` recebe XML
+  que o ``core`` acabou de construir e validar (``xsd``/``rules``), então
+  revalidar aqui duplicaria o trabalho e criaria códigos de erro no caminho de
+  saída, onde o contrato não os prevê.
+- ``mtime=0`` é explícito: o cabeçalho gzip de ``mtime=None`` pode embutir o
+  relógio do interpretador, e a pureza destes módulos exige bytes
+  determinísticos para entrada idêntica.
 """
 
 from __future__ import annotations
@@ -59,9 +71,7 @@ class PrefixoNamespaceInvalido(ValueError):
 
     def __init__(self, prefixos: tuple[str, ...]) -> None:
         self.prefixos = prefixos
-        super().__init__(
-            "Prefixo de namespace não permitido: " + ", ".join(prefixos)
-        )
+        super().__init__("Prefixo de namespace não permitido: " + ", ".join(prefixos))
 
 
 class XmlForaDeUtf8(ValueError):
@@ -83,6 +93,14 @@ def decodificar(payload: str) -> str:
     texto = _decodificar_utf8(bytes_xml)
     _validar_xml(bytes_xml)
     return texto
+
+
+def codificar(xml: str) -> str:
+    """Codifica XML como ``base64(gzip(xml UTF-8))`` — inversa de ``decodificar``."""
+    if not isinstance(xml, str):
+        raise TypeError(f"xml deve ser str, recebido {type(xml).__name__}")
+    compactado = gzip.compress(xml.encode("utf-8"), mtime=0)
+    return base64.b64encode(compactado).decode("ascii")
 
 
 def _de_base64(payload: str) -> bytes:

@@ -48,7 +48,7 @@
       conexão; `por_inscricao` devolve NFS-e/eventos a partir do NSU em ordem; `por_tipo_seq`
       devolve por chave/tipo/sequencial; fakes à mão, nunca mock do core.
 
-- [ ] **T04:** Codificador de payload simétrico — `core/codec.py`
+- [x] **T04:** Codificador de payload simétrico — `core/codec.py`
   - **Files:** `src/nfse_sandbox/core/codec.py`, `tests/unit/core/test_codec.py`
   - **Acceptance:**
     - Nova `codificar(xml: str) -> str` stdlib pura (inversa de `decodificar`): UTF-8 → gzip →
