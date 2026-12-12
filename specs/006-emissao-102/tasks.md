@@ -72,7 +72,7 @@
       `LeiauteEmissaoNaoSuportado` com uma versão ainda rejeitada (ex.: `"9.99"`), já que `"1.02"`
       deixou de ser rejeitada na T02.
 
-- [ ] **T04:** Verificação de contrato — emissão 1.02, validação cruzada e persistência
+- [x] **T04:** Verificação de contrato — emissão 1.02, validação cruzada e persistência
   - **Files:** `tests/integration/api/test_sefin.py`, `tests/integration/core/test_xsd.py`
   - **Acceptance:**
     - Derive a partir do helper `_dps("1.02", ...)` de `test_xsd.py` uma DPS 1.02 válida com CNPJ

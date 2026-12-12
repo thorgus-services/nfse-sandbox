@@ -87,6 +87,8 @@ def _dps(versao: str | None = None, serie: str = "1") -> str:
 
 # Corpo da chave (49 posições) da DPS acima: 3550308 + amb 2 + CNPJ + nº 100 + 2601 + 000000001.
 _CORPO_CHAVE = "35503082" + "2" + "0" * 14 + "0000000000100" + "2601" + "000000001"
+# Corpo 1.02: as 40 posições iniciais + Série da DPS (5) + Cód.Aleat. (4) com DV documentado.
+_CORPO_CHAVE_102 = _CORPO_CHAVE[:40] + "00001" + "0001"
 
 
 def _infos_nfse() -> InfosEmissao:
@@ -111,18 +113,21 @@ def _infos_nfse() -> InfosEmissao:
     )
 
 
-@pytest.mark.parametrize("versao", ["1.00", "1.01"])
+@pytest.mark.parametrize(
+    ("versao", "corpo"),
+    [("1.00", _CORPO_CHAVE), ("1.01", _CORPO_CHAVE), ("1.02", _CORPO_CHAVE_102)],
+)
 def test_nfse_gerada_valida_no_pacote_menos_pela_assinatura_ausente(
-    validadores, versao: str
+    validadores, versao: str, corpo: str
 ) -> None:
     """``TCNFSe``:6 exige ``ds:Signature`` depois de ``infNFSe`` — quem assina é o use case.
 
     O erro reportado é o primeiro da varredura, então uma queixa de assinatura na raiz prova que
     nenhum dos elementos internos (sequência de ``TCInfNFSe``, padrões numéricos, ``emit``,
-    ``valores`` e a DPS embutida) violou o pacote oficial.
+    ``valores``, ``finNFSe``/``indDest`` da DPS 1.02 embutida) violou o pacote oficial da versão.
     """
     with pytest.raises(SchemaInvalido) as erro:
-        validadores.validar(construir_nfse(_dps(versao), _CORPO_CHAVE, _infos_nfse()))
+        validadores.validar(construir_nfse(_dps(versao), corpo, _infos_nfse()))
     assert "Missing child element(s). Expected is ( " in str(erro.value)
     assert "xmldsig#}Signature" in str(erro.value)
 
@@ -146,11 +151,15 @@ def emissor() -> MaterialCertificado:
     )
 
 
+@pytest.mark.parametrize(
+    ("versao", "corpo"),
+    [("1.00", _CORPO_CHAVE), ("1.01", _CORPO_CHAVE), ("1.02", _CORPO_CHAVE_102)],
+)
 def test_nfse_assinada_pelo_simulador_valida_no_pacote_oficial(
-    validadores, emissor
+    validadores, emissor, versao: str, corpo: str
 ) -> None:
     """É o artefato que ``emitir_nfse`` devolve: assinado sobre o ``infNFSe/@Id``, não o da DPS."""
-    construida = construir_nfse(_dps("1.01"), _CORPO_CHAVE, _infos_nfse())
+    construida = construir_nfse(_dps(versao), corpo, _infos_nfse())
     assinada = assinar(construida, emissor, _CONFIG_NFSE)
 
     assert 'Reference URI="#NFS' in assinada
