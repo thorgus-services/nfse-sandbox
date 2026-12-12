@@ -20,7 +20,7 @@
     - Cada status/contexto coberto por teste unitário (incluindo fallback fora do catálogo);
       nenhum `if` de regra de negócio, nenhuma dependência de FastAPI/pydantic.
 
-- [ ] **T02:** Configuração fonte-única — `config.py`
+- [x] **T02:** Configuração fonte-única — `config.py`
   - **Files:** `src/nfse_sandbox/config.py`, `tests/unit/test_config.py`
   - **Acceptance:**
     - `Settings` dataclass `frozen=True` com `porta`, `db_path`, `certs_dir`, `xsd_dir_101`,
