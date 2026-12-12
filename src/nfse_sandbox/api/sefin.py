@@ -36,7 +36,11 @@ from nfse_sandbox.api.deps import (
     EstrategiaDeAtor,
     certificado_do_cliente,
 )
-from nfse_sandbox.core.ids import ChaveDivergente, IdDpsInvalido
+from nfse_sandbox.core.ids import (
+    ChaveDivergente,
+    IdDpsInvalido,
+    LacunaMapeamentoAlfanumerico,
+)
 from nfse_sandbox.core.nfse import LeiauteEmissaoNaoSuportado
 from nfse_sandbox.core.rules import AcessoDeTerceiro, Ator
 from nfse_sandbox.core.use_cases import (
@@ -177,9 +181,15 @@ def _corpo(status: int, modelo: _CorpoDeSucesso) -> JSONResponse:
 
 
 def _erro_de_emissao(erro: Exception, base: BaseResposta) -> RespostaErro:
-    """``NFSe_Post`` declara 400 sem código para leiaute que o simulador não emite (§1.9)."""
+    """``NFSe_Post`` declara 400 sem código para emissão que o simulador recusa (§1.9).
+
+    Dois casos, ambos sem ``E####``: leiaute que o simulador não emite e corpo 1.02 com letras
+    (CNPJ alfanumérico), cujo DV não tem mapeamento escrito — não forjamos o dígito (AD-3).
+    """
     if isinstance(erro, LeiauteEmissaoNaoSuportado):
         return resposta_sem_codigo(erro, MotivoSemCodigo.LEIAUTE_NAO_SUPORTADO, base)
+    if isinstance(erro, LacunaMapeamentoAlfanumerico):
+        return resposta_sem_codigo(erro, MotivoSemCodigo.EMISSAO_INVALIDA, base)
     return traduzir_erro(erro, base)
 
 

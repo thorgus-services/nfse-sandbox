@@ -59,7 +59,7 @@
       acrescentar 1.02 com CNPJ alfanumérico → `LacunaMapeamentoAlfanumerico` sem escrita.
     - `conferir_proporcao` (E1289) já lê `infNFSe/valores` sem gate de versão — nenhuma mudança.
 
-- [ ] **T03:** Borda — rejeitar DV alfanumérico com 400 sem `E####`
+- [x] **T03:** Borda — rejeitar DV alfanumérico com 400 sem `E####`
   - **Files:** `src/nfse_sandbox/api/sefin.py`, `tests/integration/api/test_sefin.py`, `tests/integration/test_app.py`
   - **Acceptance:**
     - Em `_erro_de_emissao`, mapear `LacunaMapeamentoAlfanumerico` → `resposta_sem_codigo(erro,
