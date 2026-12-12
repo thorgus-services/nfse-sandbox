@@ -103,37 +103,37 @@ oficiais.
     permanecem finos (≤25 linhas) e sem `if` de regra de negócio.
 
 ## 4. Global Acceptance Criteria
-- [ ] As 14 operações do contrato estão expostas com os caminhos/verbos exatos, incluindo a
+- [x] As 14 operações do contrato estão expostas com os caminhos/verbos exatos, incluindo a
       montagem dupla `/SefinNacional` e `/API/SefinNacional`, e devolvem os status descritos no
       contrato (201/200/400/401/403/404/422) com corpos `camelCase` (Sefin) e `PascalCase` (ADN).
-- [ ] `emitir_nfse` executa o pipeline completo: decodifica (E1225/E1226/E1228/E1229), valida o
+- [x] `emitir_nfse` executa o pipeline completo: decodifica (E1225/E1226/E1228/E1229), valida o
       pacote XSD por `@versao` (E1235), verifica assinatura (E0714/E0717/E0718), aplica as regras
       catálogo (E0004/E0006/E0008/E0014/E0015/E0084/E0112/E0120/E0121/E0128/E0625/E1289/E9996),
       valida o DV da chave/Id (`E1263`/`E0042`, via `ids.py`) e
       devolve `201` com `tipoAmbiente=2`, `chaveAcesso` de DV válido e `nfseXmlGZipB64` que valida
       contra o XSD NFSe — cada código coberto por teste.
-- [ ] `tpAmb=1` é rejeitado com `E0006` e nenhuma NFS-e é persistida; todas as respostas Sefin têm
+- [x] `tpAmb=1` é rejeitado com `E0006` e nenhuma NFS-e é persistida; todas as respostas Sefin têm
       `tipoAmbiente=2` e o ADN devolve `HOMOLOGACAO` (ambiente travado, testado).
-- [ ] `consultar_nfse`/`consultar_dps`/`verificar_dps` devolvem os dados persistidos do SQLite e os
+- [x] `consultar_nfse`/`consultar_dps`/`verificar_dps` devolvem os dados persistidos do SQLite e os
       status corretos (200/400/404), com `HEAD` sem corpo; o estado sobrevive a reinício do
       processo e é recriado com `--reset`.
-- [ ] `registrar_evento` cria cancelamento `101101` e substituição `105102` (inclusive gerado por
+- [x] `registrar_evento` cria cancelamento `101101` e substituição `105102` (inclusive gerado por
       `subst` na DPS), com E1831 (NFS-e inexistente), E0812 (autor ≠ titular do certificado),
       E0822/E0823 (prazo/valor via parametrização) e E0714; `consultar_evento` devolve por
       chave/tipo/sequencial.
-- [ ] `distribuir_dfe_por_nsu` devolve NFS-e/eventos a partir do NSU com NSU monotônico por
+- [x] `distribuir_dfe_por_nsu` devolve NFS-e/eventos a partir do NSU com NSU monotônico por
       inscrição (E2210/E2220/E2230), e `distribuir_eventos_por_chave` devolve a NFS-e e seus
       eventos; autorização por ator do certificado respeita E2240/E2241/E2243/E2244/E2245/E2246/
       E2247.
-- [ ] Os 6 endpoints de `/parametrizacao/` respondem read-only a partir de `data/` (sem escrita),
+- [x] Os 6 endpoints de `/parametrizacao/` respondem read-only a partir de `data/` (sem escrita),
       devolvendo convênio/alíquota/histórico/regimes/retenções/benefício.
-- [ ] A extração de ator (CNPJ/CPF do OID `2.16.76.1.3.3`) funciona via mTLS; na Sefin, cert sem
+- [x] A extração de ator (CNPJ/CPF do OID `2.16.76.1.3.3`) funciona via mTLS; na Sefin, cert sem
       CNPJ/CPF → `E1209`; no ADN, ausência/sem OID → `E2210`; `--no-mtls` infere o ator da DPS (testado com
       certificados gerados por `certs/generate.py`).
-- [ ] Pydantic existe apenas em `api/models.py` e é convertido para dataclasses frozen antes do
+- [x] Pydantic existe apenas em `api/models.py` e é convertido para dataclasses frozen antes do
       core; nenhum módulo `core/` importa `api`, FastAPI ou pydantic (teste de boundary de
       importação); regra de negócio reside em `core/rules.py`/`core/*`, nunca em routers/services.
-- [ ] `create_app(settings)` monta a aplicação por injeção explícita (composition root único) e a
+- [x] `create_app(settings)` monta a aplicação por injeção explícita (composition root único) e a
       CLI `__main__.py` aceita `--port --db --reset --no-mtls --certs-dir`; `uv run task
       lint`/`typecheck`/`test` limpos (`ruff` com `PLR0913`/`PLR0915`).
-- [ ] All `pre-commit` and `pre-push` sensors pass with zero errors.
+- [x] All `pre-commit` and `pre-push` sensors pass with zero errors.

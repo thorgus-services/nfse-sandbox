@@ -58,7 +58,7 @@ quote-style = "double"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "--strict-markers"
+addopts = "--strict-markers --import-mode=importlib"
 markers = [
     "unit: Unit tests (no external dependencies)",
     "integration: Integration tests (with real/fake adapters)",
