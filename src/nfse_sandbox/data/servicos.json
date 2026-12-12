@@ -1,0 +1,231 @@
+{
+  "dataset": "servicos",
+  "versao": "1.01",
+  "publicado_em": "2026-01-22",
+  "fonte": {
+    "arquivo": "docs/official/anexos-dominio/anexo_b-nbs2-lista_servico_nacional-snnfse-v1-01-20260122.xlsx",
+    "abas": ["LISTA.SERV.NAC.", "LISTA.NBS_v2.0"]
+  },
+  "notas": [
+    "Subconjunto da `LISTA.SERV.NAC.`: os serviços dos cenários de emissão/evento, os dois desdobros do subitem 1.03 (para exercitar item × subitem × desdobro) e o 990101, que o manual do emissor cita como o código sem destaque de ISSQN. `descricao` é transcrita verbatim da coluna DESCRIÇÃO; `item`, `subitem` e `desdobro` vêm das colunas homônimas.",
+    "Formação de `c_trib_nac` (`TSCodTribNac`, `docs/official/xsd/1.01/tiposSimples_v1.01.xsd`): 6 dígitos = 2 para item + 2 para subitem + 2 para desdobro nacional da LC 116/2003. A planilha grava o código como inteiro (`10101`), então a forma do leiaute é a mesma sequência com zeros à esquerda (`010101`) — por isso o campo é texto.",
+    "O contrato aceita, em `codigoServico`, «o código de tributação nacional (cTribNac, 6 dígitos) ou código completo do serviço» e expõe `RetencaoMunicipalPorCodigoServico/codigoCompleto`, mas **nenhuma fonte do corpus define o formato** do código completo. O dataset não inventa a forma: entrega `item`/`subitem`/`desdobro`, de onde se reproduz a notação pontuada que o próprio Anexo I usa (`99.02.01`, `RN DPS_NFS-e 1.02`!D209).",
+    "`codigos_sem_lista` são os 8 códigos da exceção do `E0084` (MEI/ME-EPP), citados apenas no texto da regra — `99.02.01` a `99.05.01` — e que **não** aparecem na `LISTA.SERV.NAC.` de 1.01 nem na aba `MUN.INCID_INFO.SERV_ISSQN` de 1.02. Ficam sem `descricao` justamente porque não há descrição oficial; `core/rules.py` os conhece por literal.",
+    "`nbs` é subconjunto da aba `LISTA.NBS_v2.0`. O `TSCodNBS` do leiaute são 9 dígitos: `codigo` é a notação da planilha sem os pontos (`1.1502.20.00` → `115022000`), que continua verificável contra a fonte. Não existe no corpus oficial um mapa cTribNac ↔ NBS — as duas listas são independentes no mesmo arquivo, então nenhuma relação é declarada aqui.",
+    "Nenhum dado fiscal real: as duas listas são públicas (LC 116/2003 e NBS v2.0)."
+  ],
+  "grupos": [
+    {
+      "item": "01",
+      "descricao": "Serviços de Informática e congêneres."
+    },
+    {
+      "item": "07",
+      "descricao": "Serviços relativos a engenharia, arquitetura, geologia, urbanismo, construção civil, manutenção, limpeza, meio ambiente, saneamento e congêneres."
+    },
+    {
+      "item": "14",
+      "descricao": "Serviços relativos a bens de terceiros."
+    },
+    {
+      "item": "17",
+      "descricao": "Serviços de apoio técnico, administrativo, jurídico, contábil, comercial e congêneres."
+    },
+    {
+      "item": "20",
+      "descricao": "Serviços portuários, aeroportuários, ferroportuários, de terminais rodoviários, ferroviários e metroviários."
+    },
+    {
+      "item": "25",
+      "descricao": "Serviços funerários."
+    },
+    {
+      "item": "40",
+      "descricao": "Serviços relativos a obras de arte sob encomenda."
+    },
+    {
+      "item": "99",
+      "descricao": "Serviços sem a incidência de ISSQN e ICMS"
+    }
+  ],
+  "servicos": [
+    {
+      "c_trib_nac": "010101",
+      "item": "01",
+      "subitem": "01",
+      "desdobro": "01",
+      "descricao": "Análise e desenvolvimento de sistemas."
+    },
+    {
+      "c_trib_nac": "010201",
+      "item": "01",
+      "subitem": "02",
+      "desdobro": "01",
+      "descricao": "Programação."
+    },
+    {
+      "c_trib_nac": "010301",
+      "item": "01",
+      "subitem": "03",
+      "desdobro": "01",
+      "descricao": "Processamento de dados, textos, imagens, vídeos, páginas eletrônicas, aplicativos e sistemas de informação, entre outros formatos, e congêneres."
+    },
+    {
+      "c_trib_nac": "010302",
+      "item": "01",
+      "subitem": "03",
+      "desdobro": "02",
+      "descricao": "Armazenamento ou hospedagem de dados, textos, imagens, vídeos, páginas eletrônicas, aplicativos e sistemas de informação, entre outros formatos, e congêneres."
+    },
+    {
+      "c_trib_nac": "070101",
+      "item": "07",
+      "subitem": "01",
+      "desdobro": "01",
+      "descricao": "Engenharia e congêneres."
+    },
+    {
+      "c_trib_nac": "140101",
+      "item": "14",
+      "subitem": "01",
+      "desdobro": "01",
+      "descricao": "Lubrificação, limpeza, lustração, revisão, carga e recarga, conserto, restauração, blindagem, manutenção e conservação de máquinas, veículos, aparelhos, equipamentos, motores, elevadores ou de qualquer objeto (exceto peças e partes empregadas, que ficam sujeitas ao ICMS)."
+    },
+    {
+      "c_trib_nac": "170101",
+      "item": "17",
+      "subitem": "01",
+      "desdobro": "01",
+      "descricao": "Assessoria ou consultoria de qualquer natureza, não contida em outros itens desta lista."
+    },
+    {
+      "c_trib_nac": "200101",
+      "item": "20",
+      "subitem": "01",
+      "desdobro": "01",
+      "descricao": "Serviços portuários, ferroportuários, utilização de porto, movimentação de passageiros, reboque de embarcações, rebocador escoteiro, atracação, desatracação, serviços de praticagem, capatazia, armazenagem de qualquer natureza, serviços acessórios, movimentação de mercadorias, serviços de apoio marítimo, de movimentação ao largo, serviços de armadores, estiva, conferência, logística e congêneres. (prestado em terra)"
+    },
+    {
+      "c_trib_nac": "250101",
+      "item": "25",
+      "subitem": "01",
+      "desdobro": "01",
+      "descricao": "Funerais, inclusive fornecimento de caixão, urna ou esquifes; aluguel de capela; transporte do corpo cadavérico; fornecimento de flores, coroas e outros paramentos; desembaraço de certidão de óbito; fornecimento de véu, essa e outros adornos; embalsamento, embelezamento, conservação ou restauração de cadáveres."
+    },
+    {
+      "c_trib_nac": "400101",
+      "item": "40",
+      "subitem": "01",
+      "desdobro": "01",
+      "descricao": "Obras de arte sob encomenda."
+    },
+    {
+      "c_trib_nac": "990101",
+      "item": "99",
+      "subitem": "01",
+      "desdobro": "01",
+      "descricao": "Serviços sem a incidência de ISSQN e ICMS"
+    }
+  ],
+  "codigos_sem_lista": [
+    {
+      "c_trib_nac": "990201",
+      "notacao_anexo_i": "99.02.01",
+      "item": "99",
+      "subitem": "02",
+      "desdobro": "01",
+      "descricao": null,
+      "fonte": "Anexo I 1.02 `RN DPS_NFS-e 1.02`!D209 (exceção do E0084 para MEI/ME-EPP)"
+    },
+    {
+      "c_trib_nac": "990301",
+      "notacao_anexo_i": "99.03.01",
+      "item": "99",
+      "subitem": "03",
+      "desdobro": "01",
+      "descricao": null,
+      "fonte": "Anexo I 1.02 `RN DPS_NFS-e 1.02`!D209 (exceção do E0084 para MEI/ME-EPP)"
+    },
+    {
+      "c_trib_nac": "990302",
+      "notacao_anexo_i": "99.03.02",
+      "item": "99",
+      "subitem": "03",
+      "desdobro": "02",
+      "descricao": null,
+      "fonte": "Anexo I 1.02 `RN DPS_NFS-e 1.02`!D209 (exceção do E0084 para MEI/ME-EPP)"
+    },
+    {
+      "c_trib_nac": "990303",
+      "notacao_anexo_i": "99.03.03",
+      "item": "99",
+      "subitem": "03",
+      "desdobro": "03",
+      "descricao": null,
+      "fonte": "Anexo I 1.02 `RN DPS_NFS-e 1.02`!D209 (exceção do E0084 para MEI/ME-EPP)"
+    },
+    {
+      "c_trib_nac": "990304",
+      "notacao_anexo_i": "99.03.04",
+      "item": "99",
+      "subitem": "03",
+      "desdobro": "04",
+      "descricao": null,
+      "fonte": "Anexo I 1.02 `RN DPS_NFS-e 1.02`!D209 (exceção do E0084 para MEI/ME-EPP)"
+    },
+    {
+      "c_trib_nac": "990305",
+      "notacao_anexo_i": "99.03.05",
+      "item": "99",
+      "subitem": "03",
+      "desdobro": "05",
+      "descricao": null,
+      "fonte": "Anexo I 1.02 `RN DPS_NFS-e 1.02`!D209 (exceção do E0084 para MEI/ME-EPP)"
+    },
+    {
+      "c_trib_nac": "990401",
+      "notacao_anexo_i": "99.04.01",
+      "item": "99",
+      "subitem": "04",
+      "desdobro": "01",
+      "descricao": null,
+      "fonte": "Anexo I 1.02 `RN DPS_NFS-e 1.02`!D209 (exceção do E0084 para MEI/ME-EPP)"
+    },
+    {
+      "c_trib_nac": "990501",
+      "notacao_anexo_i": "99.05.01",
+      "item": "99",
+      "subitem": "05",
+      "desdobro": "01",
+      "descricao": null,
+      "fonte": "Anexo I 1.02 `RN DPS_NFS-e 1.02`!D209 (exceção do E0084 para MEI/ME-EPP)"
+    }
+  ],
+  "nbs": [
+    {
+      "codigo": "106051000",
+      "notacao_anexo_b": "1.0605.10.00",
+      "descricao": "Serviços de operação de portos e canais, exceto manuseio de cargas"
+    },
+    {
+      "codigo": "111032200",
+      "notacao_anexo_b": "1.1103.22.00",
+      "descricao": "Licenciamento de direitos de uso de programas de computador (software)"
+    },
+    {
+      "codigo": "114031000",
+      "notacao_anexo_b": "1.1403.10.00",
+      "descricao": "Serviços de consultoria em engenharia"
+    },
+    {
+      "codigo": "115011000",
+      "notacao_anexo_b": "1.1501.10.00",
+      "descricao": "Serviços de consultoria em tecnologia da informação (TI)"
+    },
+    {
+      "codigo": "115022000",
+      "notacao_anexo_b": "1.1502.20.00",
+      "descricao": "Serviços de projeto e desenvolvimento, adaptação e instalação de aplicativos personalizados (customizados)"
+    }
+  ]
+}
