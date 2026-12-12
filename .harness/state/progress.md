@@ -1,111 +1,99 @@
 # Current State
 - **Active Feature:** `specs/005-api` — Camada de API do Simulador
 - **SDD Phase:** `implementation`
-- **Progress:** 12/16 tasks completed (T01–T12 + refino)
-- **Last Commit:** T12 — `api/sefin.py` (router Sefin com as 6 operações e o instante único por
-  requisição), `api/models.py` (+`CodigoEventoDeRotaPath`) e
-  `tests/integration/api/test_sefin.py` (33 casos, SQLite/XSD/certificados reais)
+- **Progress:** 13/16 tasks completed (T01–T13 + refino)
+- **Last Commit:** T13 — `api/adn.py` (router ADN com as 2 operações sob `/contribuintes`),
+  `api/models.py` (+`ConsultaDistribuicaoNSU`) e `tests/integration/api/test_adn.py` (12 casos,
+  SQLite/XSD/certificados reais)
 
 ## Immediate Next Step
-`T13 - Router ADN (distribuição)` — `src/nfse_sandbox/api/adn.py` e
-`tests/integration/api/test_adn.py`. Reaproveite a forma de trabalho fixada em T12:
+`T14 - Router de parametrização (read-only)` — `src/nfse_sandbox/api/parametrizacao.py` e
+`tests/integration/api/test_parametrizacao.py`. Forma de trabalho fixada nos T12/T13:
 
-- `DependenciasAdn` frozen com `DependenciasConsulta`, a `EstrategiaDeAtor`, `relogio` e
-  `versao_aplicativo`; **reconstrua o handler por requisição** com
-  `replace(deps.consulta, operacao=replace(deps.consulta.operacao, agora=agora))` — é o único
-  jeito de o mesmo instante alimentar as regras e `BaseResposta` (o `Operacao` é frozen).
-- `GET /contribuintes/DFe/{NSU}` → `DistribuirDFe(ConsultaDeDFe(...))` e
-  `GET /contribuintes/NFSe/{ChaveAcesso}/Eventos` → `DistribuirPorChave(ConsultaPorChave(...))`;
-  corpos por `models.resposta_de_distribuicao_por_nsu` / `..._por_chave`.
-- Erros: `traduzir_erro` cobre todos os `E22xx`/`E999` do ADN (contexto `ContextoErro.ADN`).
-  `NsuDistribuicaoInvalido` (NSU negativo/não-inteiro) **não tem código**: valide como 400 sem
-  `E####`? Não há `MotivoSemCodigo` para ADN (`resposta_sem_codigo` recusa o contexto) — decida
-  com o contrato antes de responder; a rota declara `integer int64` e o 400 do ADN é sempre por
-  `E####`. Se a validação de forma for da borda, o 422 do FastAPI é o caminho declarado pelo
-  OpenAPI, mas o corpo não é `LoteDistribuicao...` (ver *Critical Context*).
-- TestClient: mesmo middleware ASGI de `tests/integration/api/test_sefin.py` (`client_cert` no
-  escopo), conexão `sqlite3.connect(..., check_same_thread=False)` porque o handler síncrono roda
-  no threadpool do Starlette (ver *Critical Context*).
-- Cuidado com a nota herdada do T09/T11: `por_inscricao` compara a inscrição persistida (14
-  posições via `zfill`) com `Ator.documento` (11 para CPF). Em T13, **não normalize na borda**:
-  decida no core se a inscrição é sempre 14 ou se a comparação é por `zfill`.
+- Os 6 endpoints sob `/parametrizacao/` (`convenio`, `aliquota`, `historicoaliquotas`,
+  `regimes_especiais`, `retencoes`, `beneficio`) **não têm `E####`**: o contrato declara só
+  200/400/404 e cada schema é um `ResultadoConsulta*` com `mensagem` para os status negativos
+  (`_Contrato` já modelado em `models.py`, com o casing misto de `Aliquota`). Nada de
+  `resposta_sem_codigo` (é Sefin-only) nem de `traduzir_erro` (é catálogo `E####`): a borda
+  monta o `mensagem` a partir da validação dos parâmetros.
+- Dados chegam **já carregados** pelo root (design §1.10); o router recebe um parâmetro-objeto
+  frozen com as estruturas de `data/*.json` e não lê disco. Se o tipo das estruturas de `data/`
+  ainda não existir, é o T14 que as define/carrega (verifique `docs/notas-implementacao.md` e
+  os campos de `models.ResultadoConsulta*` antes de inventar shape).
+- Cuidado com `PLR0913` (max-args 3): os handlers com `codigoMunicipio`+`codigoServico`+
+  `competencia`+`numeroBeneficio` precisam do mesmo agrupamento de query/path do T13 — em T13
+  um **modelo pydantic de query** (`models.ConsultaDistribuicaoNSU`) resolveu; se os path params
+  forem 2, `Depends` agrupando funciona (ver `_rota_de_evento` no `sefin.py`).
+- `beneficio` tem 4 params (município, serviço, competência, `numeroBeneficio`): confirme no
+  contrato quais são path e quais são query antes de montar.
+- TestClient: mesmo middleware `client_cert` e `check_same_thread=False` dos T12/T13 (o handler
+  síncrono roda no threadpool do Starlette — *Critical Context*).
 
-## Changes in This Cycle (T12 — router Sefin)
-- **`src/nfse_sandbox/api/sefin.py` (novo, ~360 linhas):** `DependenciasSefin` (frozen: os três
-  `Dependencias*` do core, a `EstrategiaDeAtor`, o `relogio` e a versão do aplicativo) e
-  `criar_router(deps) -> APIRouter` com as **seis** operações em caminhos relativos (`/nfse`,
-  `/nfse/{chaveAcesso}`, `/dps/{id}` GET/HEAD, `/nfse/{chaveAcesso}/eventos`,
-  `/nfse/{chaveAcesso}/eventos/{tipoEvento}/{numSeqEvento}`) — a dupla montagem
-  `/SefinNacional` + `/API/SefinNacional` fica no root.
+## Changes in This Cycle (T13 — router ADN)
+- **`src/nfse_sandbox/api/adn.py` (novo, ~190 linhas):** `DependenciasAdn` frozen
+  (`DependenciasConsulta`, `EstrategiaDeAtor`, `relogio`, `versao_aplicativo`) e `criar_router`
+  devolvendo `APIRouter(prefix="/contribuintes")` — ao contrário do Sefin, não há dupla
+  montagem, então o prefixo mora no router e o root inclui sem prefixo extra.
 - **Instante único por requisição:** cada handler reconstrói o caso de uso com
-  `replace(deps.X, operacao=replace(deps.X.operacao, agora=deps.relogio()))`; o mesmo `agora`
-  entra em `Operacao` (regras `E0008`/`E0015`) e no `BaseResposta` (`dataHoraProcessamento`).
-  Sem `Depends` para o ator: a credencial é montada no corpo do handler, dentro do `try`, e
-  `AtorNaoIdentificado` cai no mesmo `traduzir_erro` (`E1209`).
-- **Tradução única com interceptações só para status sem código:** `_erro_de_consulta_nfse`,
-  `_erro_de_dps`, `_erro_de_evento` e `_erro_de_evento_escrita` mapeiam `ChaveDeRotaInvalida`,
-  `ChaveDivergente`, `IdDpsInvalido`, `AcessoDeTerceiro` e `PedidoForaDaRota` para
-  `errors.resposta_sem_codigo`; todo o resto (incluindo `AtorNaoIdentificado`) vai para
-  `traduzir_erro`. Nenhum `E####` é forjado.
-- **`api/models.py` (3 linhas + import):** `CodigoEventoDeRotaPath =
-  Annotated[CodigoEventoDeRota, BeforeValidator(int)]`. O `Literal[int]` do pydantic **não
-  converte** o texto do path (`"101101"` ≠ `101101`); sem o `BeforeValidator` o FastAPI respondia
-  422 para um `tipoEvento` válido. O alias novo não entra na varredura `get_origin(...) is Literal`
-  de `test_models.py` (origem `Annotated`).
-- **`tests/integration/api/test_sefin.py` (33 casos, novo):** monta a borda como o T15 fará —
-  SQLite temporário (`check_same_thread=False`, ver *Critical Context*), `ValidadoresXml` dos
-  pacotes oficiais, certificados sintéticos (CA + e-CNPJ do emitente e de terceiro),
-  codec/assinatura/regras/use cases reais e middleware ASGI que escreve `client_cert` no escopo.
-  Cobre: 201 com `nfseXmlGZipB64` validando no XSD e DV da chave; persistência/NSU sobrevivendo a
-  reabrir o banco; as duas bases; `E0006` (e nada persistido), `E1225`, `E1226`, `E1235`,
-  `E0717`, `E0714`, `E0014` (sem novo NSU), `E1209` (403 emitir / 401 consultar e evento);
-  `consultar_nfse` 200/400/404/403; `consultar_dps` 200/400/404; `HEAD` 200/404 **sem corpo**;
-  `registrar_evento` 201 + `consultar_evento` 200; `E1831`, `E0812`, `E0714` de evento, `E0822`
-  (relógio adiantado) e `E0823` (limite parametrizado); `PedidoForaDaRota` 422; chave divergente
-  400 no POST e 404 na consulta; acesso de terceiro (403/401/404) e tipo de evento inválido 422.
-- **Verificação:** `uv run pytest -q` → **906 passed** (era 873; +33 em 2,8 s); `ruff check` e
-  `ty check` limpos; `ruff format` só nos dois arquivos novos (`models.py` já estava formatado).
+  `replace(deps.consulta, operacao=replace(deps.consulta.operacao, agora=deps.relogio()))`;
+  o mesmo `agora` entra em `BaseResposta` (`DataHoraProcessamento`). Sem `Depends` para o ator:
+  a credencial é montada no corpo do handler, dentro do `try`.
+- **Tradução única:** as duas operações chamam `errors.traduzir_erro` sem interceptação. O ADN
+  não tem status sem código, então exceção sem `codigo`/fora do contexto ADN cai no fallback
+  `E999` (400) — decisão do design §1.7, documentada no teste.
+- **`api/models.py` (+17 linhas):** `ConsultaDistribuicaoNSU` (`cnpjConsulta`, `cpfConsulta`,
+  `lote`) como modelo de **query params** (FastAPI 0.167 aceita `Annotated[Model, Query()]`;
+  dataclass pura é recusada). Ele existe para o handler caber em `PLR0913` (request + NSU +
+  modelo = 3 args) e publica os três params no OpenAPI.
+- **`tests/integration/api/test_adn.py` (12 casos, novo):** mesma bancada do T12 (SQLite
+  temporário com schema real, XSD 1.01/1.02, certificados sintéticos, use cases reais,
+  middleware `client_cert`). Cobre: lote de `DFe/0` com NFS-e (NSU 1) + evento (NSU 2) em ordem,
+  `ArquivoXml` decodificando e validando no XSD, `DataHoraGeracao` da nota = `dhEmi` e nula no
+  evento; `NSU` exclusivo (`/DFe/1` devolve só o evento) e `lote=false` (um documento); NSU
+  monotônico 1→2→3 entre reinícios do banco (DPS 200 como segundo NSU); `CnpjBase` com
+  certificado de filial (mesma base) lendo a inscrição da matriz e a inscrição da filial vazia
+  devolvendo `E2220`; `distribuir_eventos_por_chave` com nota+evento e sem `TipoConsulta`;
+  `E2210` nas duas rotas, `E2244`/`E2243`/`E2245` de autorização, `E2230`, `E2220`, `E2240`,
+  `E2241` e o fallback `E999` para NSU negativo e chave fora do padrão.
+- **`tests/unit/api/test_models.py` (+1 linha):** o modelo de query entra em `_SHAPES` (o teste
+  `test_toda_classe_de_schema_esta_na_tabela_de_nomes` exige que todo `BaseModel` público esteja
+  na tabela de conferência de casing).
+- **Verificação:** `uv run pytest -q` → **919 passed** (era 906; +12 ADN +1 caso de casing);
+  `ruff check`/`ty check` limpos; `ruff format` só nos arquivos novos (`models.py` já estava).
 
 ## Critical Context
-- **`sqlite3.connect` do `store.conectar` é `check_same_thread=True`.** O handler `def` do
-  FastAPI roda no threadpool do Starlette, então o teste abre a conexão com
-  `check_same_thread=False` (schema real via `store.criar_esquema`). **T15 tem de resolver isso na
-  composição** — ou o `conectar` ganha a flag, ou cada requisição abre/fecha a conexão; do jeito
-  atual, o servidor real estouraria `ProgrammingError` no primeiro request.
-- **`Literal[int]` não vale como path param.** Path chega como `str` e o pydantic compara valor
-  sem converter; o `BeforeValidator(int)` em `CodigoEventoDeRotaPath` é o que faz `"101101"` virar
-  `101101` antes do enum. Qualquer novo enum numérico de rota precisa do mesmo tratamento.
-- **422 do `consultar_evento` sai no formato do FastAPI (`{"detail": [...]}`), não no
-  `ResponseErro` do contrato.** T15 deve instalar um handler de `RequestValidationError` que monte
-  `ResponseErro`/`errors.py`; o mesmo vale para 422 de corpo ausente nas rotas POST (status que o
-  contrato de emissão nem declara).
-- **`LeiauteEmissaoNaoSuportado` (DPS 1.02) cai em 500 sem código** — `traduzir_erro` não tem
-  entrada e o design §1.9 pede 422/400 descritivo. Corrigir exige um `MotivoSemCodigo` novo
-  (T01/errors.py) e teste; ficou fora do escopo de arquivos de T12 — registrar no retrô/T15.
-- **Status sem código por operação, não só por contexto:** `errors._STATUS_DECLARADOS` é por
-  contexto (CONSULTA = 400/401/403/404; EVENTO = 400/401/404/422). O router escolheu o status
-  **declarado pela operação**: terceiro no `DPS_Get` → 404 (`DPS_NAO_GERADA`, a operação não
-  declara 403); chave malformada no `Eventos_Get` → 422 (`REGRA_DE_NEGOCIO_EVENTO`, não há 400 ali);
-  `PedidoForaDaRota` no POST → 422 (nota T09, ainda que `Eventos_Post` declare só 400/401).
-  `CHAVE_FORA_DO_PADRAO` fica no POST (400 declarado).
-- **`ConsultarDps` não está no `__all__` de `use_cases.py`** (o `from ... import *` o esconde): o
-  router importa pelo nome explícito. Corrigir o `__all__` é um `chore` de uma linha, não deste
-  ciclo.
-- **O ator não é consumido pela emissão** (nota T09): o teste de terceiro emite normalmente e só
-  falha na consulta/evento — não invente regra "transmissor ≠ emitente" em T13.
-- **A chave gerada usa o `Cód.Num.` do `_gerador_de_codigo(sequencia)` do teste**, alinhado ao NSU
-  recém-alocado (`SequenciaNsuSqlite.nsu_atual`). T15 precisa do mesmo alinhamento (a lacuna de DV
-  é por número), e não pode chamar o gerador em `__post_init__`.
-- **O `HEAD` exige certificado** (mTLS do contrato), embora `Dps_Head` não declare 401: sem
-  certificado a rota responde `E1209` 401 — decisão de §1.8, documentada no teste.
-- **`_conferir_rejeicao` exige `complemento` não vazio:** toda rejeição catalogada em `errors.py`
-  carrega o texto levantado pelo core; um `codigo` sem complemento é sinal de tradução errada.
-- **ruff/ty:** `PLR0913`/`PLR0915` valem para `api/` (não há per-file ignore). O caminho do evento
-  usa `Depends` **só** para agrupar 3 path params em um objeto (o ator e a tradução continuam no
-  corpo); os handlers foram separados em funções `_registrar_*` para `criar_router` caber em
-  C901/PLR0915.
+- **ADN não tem status sem código.** Exceção sem `codigo` (`NsuDistribuicaoInvalido`) ou com
+  código só da Sefin (`ChaveDeRotaInvalida`, `ChaveDivergente`/`E1263`) vira `E999` 400 via
+  `_resposta_interna` — é o fallback declarado do design §1.7, não um código forjado. NSU **não
+  inteiro** (ex.: `/DFe/abc`) continua saindo no 422 do FastAPI (`{"detail": [...]}`), a mesma
+  lacuna de corpo de erro que o T15 tem de fechar com um handler de `RequestValidationError`.
+- **`consulta por CPF não enxerga os próprios documentos` (lacuna herdada).** A inscrição
+  persistida é `documento.zfill(14)`; `rules.autorizar_distribuicao` devolve `ator.documento`
+  cru (11 posições quando CPF). `nsu_atual`/`por_inscricao` comparam strings, então um ator CPF
+  recebe `E2220` para documentos que emitiu. T13 **não** normalizou na borda (a decisão é do
+  core: ou `Ator` expõe a inscrição de 14 posições, ou os ports comparam por `zfill`). Registrar
+  no retrô/T16.
+- **`E2246`/`E2247` só existem no catálogo.** `rules.py` documenta que nenhuma fonte define o
+  algoritmo de DV de CNPJ/CPF da consulta; o core compara a forma e levanta `E2243`/`E2245`.
+  O router traduz os dois códigos se algum dia forem levantados, mas os testes de integração só
+  alcançam `E2243`/`E2244`/`E2245`.
+- **A assinatura da DPS confere o documento inteiro** (`signature._validar_emitente`): um
+  certificado da matriz não assina DPS de filial da mesma base (`AssinanteDivergente`). Por isso
+  o teste de `CnpjBase` usa o certificado da filial para **consultar** a inscrição da matriz, e
+  não para emitir.
+- **Corpo de erro do ADN é sempre o shape de consulta.** `traduzir_erro` monta
+  `LoteDistribuicaoNSUResponseConsulta` (com `TipoConsulta`) inclusive no 404 de
+  `distribuir_eventos_por_chave`, cujo schema de erro é `LoteDistribuicaoNSUResponse` (sem o
+  campo). O design §3.5 manda o shape de consulta para todo erro do ADN; o contrato não proíbe
+  chave extra e seus exemplos apenas omitem `TipoConsulta`.
+- **`Literal[int]` não vale como path param** (nota do T12): não há enum numérico nas rotas do
+  ADN, mas qualquer enum novo de rota precisa de `BeforeValidator(int)`.
+- **`check_same_thread=False` continua necessário** no teste: o handler síncrono roda no
+  threadpool do Starlette; o T15 tem de resolver a conexão na composição.
 - **Sensor lê o índice:** `tasks.md`/`progress.md` precisam estar `git add`-ed antes do
   `check --stage=pre-commit`.
+- **ruff/ty:** modelo pydantic de query foi a solução para `PLR0913`; o prefixo do router mora em
+  `criar_router`, então o root não repete a string.
 
 ## Task Order
 1. ~~`errors.py` (catálogo/tradutor)~~ ✅ T01 (+ refino)
@@ -120,7 +108,7 @@
 10. ~~`api/models.py`~~ ✅ T10
 11. ~~`api/deps.py`~~ ✅ T11
 12. ~~`api/sefin.py`~~ ✅ T12
-13. `api/adn.py` (router ADN) ← **próximo (T13)**
-14. `api/parametrizacao.py` (router read-only)
+13. ~~`api/adn.py` (router ADN)~~ ✅ T13
+14. `api/parametrizacao.py` (router read-only) ← **próximo (T14)**
 15. `app.py` + `__main__.py` (composition root + CLI)
 16. Boundary de importação + verificação final

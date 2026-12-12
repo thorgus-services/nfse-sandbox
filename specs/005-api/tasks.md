@@ -161,7 +161,7 @@
       `nfseXmlGZipB64` que valida no XSD; cada `E####` de emissão/consulta/evento devolve o
       status/corpo corretos; `HEAD` sem corpo; dupla montagem responde em ambas as bases.
 
-- [ ] **T13:** Router ADN (distribuição) — `api/adn.py`
+- [x] **T13:** Router ADN (distribuição) — `api/adn.py`
   - **Files:** `src/nfse_sandbox/api/adn.py`, `tests/integration/api/test_adn.py`
   - **Acceptance:**
     - `GET /contribuintes/DFe/{NSU}` (`distribuir_dfe_por_nsu`) e

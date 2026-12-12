@@ -137,6 +137,8 @@ _SHAPES: tuple[tuple[type[BaseModel], set[str]], ...] = (
     # Entrada (Sefin).
     (models.NFSePostRequest, {"dpsXmlGZipB64"}),
     (models.EventosPostRequest, {"pedidoRegistroEventoXmlGZipB64"}),
+    # Entrada (ADN): só os query params; o `NSU` é caminho e não entra no modelo.
+    (models.ConsultaDistribuicaoNSU, {"cnpjConsulta", "cpfConsulta", "lote"}),
     # Saída (Sefin, camelCase).
     (models.MensagemProcessamento, {"codigo", "descricao", "complemento"}),
     (
