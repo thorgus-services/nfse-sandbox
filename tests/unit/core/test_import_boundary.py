@@ -35,6 +35,7 @@ _MODULOS_CORE = frozenset(
         "rules",
         "signature",
         "store",
+        "use_cases",
         "xsd",
     }
 )
@@ -49,6 +50,8 @@ _MODULOS_PUROS = (
     "core/rules.py",
     "core/nfse.py",
     "core/eventos.py",
+    # Os orquestradores também não tocam disco nem banco: tudo entra injetado (design §1.3).
+    "core/use_cases.py",
 )
 _IMPORTS_PROIBIDOS_EM_PUROS = frozenset(
     {

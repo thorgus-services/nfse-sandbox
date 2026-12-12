@@ -300,6 +300,10 @@ def test_toda_rejeicao_de_regra_usa_codigo_do_catalogo_do_contrato():
         "E0008",
         "E0014",
         "E0015",
+        "E2241",
+        "E2243",
+        "E2244",
+        "E2245",
         "E0084",
         "E0112",
         "E0120",
@@ -817,3 +821,114 @@ def test_ordem_de_verificacao_rejeita_primeiro_o_ambiente():
             _dps(tp_amb="1", dh_emi="2027-01-01T00:00:00-03:00", tp_emit="2"),
             _cenario(),
         )
+
+
+# --------------------------------------------------------------- autorização de consulta
+def _ator(documento: str = _CNPJ) -> Ator:
+    return Ator(documento=documento)
+
+
+def test_consulta_sem_parametro_e_autorizada_pelo_certificado():
+    autorizada = rules.autorizar_distribuicao(_ator(), None, None)
+
+    assert autorizada.inscricao == _CNPJ
+    assert autorizada.tipo_consulta == "InscricaoCertificado"
+
+
+def test_cnpj_igual_ao_certificado_nao_precisa_de_base():
+    autorizada = rules.autorizar_distribuicao(_ator(), _CNPJ, None)
+
+    assert autorizada.tipo_consulta == "InscricaoCertificado"
+
+
+def test_cnpj_de_mesma_base_consulta_o_estabelecimento_como_cnpj_base():
+    autorizada = rules.autorizar_distribuicao(_ator(), _CNPJ_FILIAL, None)
+
+    assert autorizada.inscricao == _CNPJ_FILIAL
+    assert autorizada.tipo_consulta == "CnpjBase"
+
+
+def test_cnpj_de_base_divergente_levanta_e2243():
+    with pytest.raises(rules.CnpjBaseDivergente) as erro:
+        rules.autorizar_distribuicao(_ator(), _CNPJ_TOMADOR, None)
+
+    assert erro.value.codigo == "E2243"
+    assert erro.value.cnpj_consulta == _CNPJ_TOMADOR
+
+
+def test_cnpj_e_cpf_juntos_levanta_e2244():
+    with pytest.raises(rules.CnpjECpfNaConsulta) as erro:
+        rules.autorizar_distribuicao(_ator(), _CNPJ_FILIAL, _CPF)
+
+    assert erro.value.codigo == "E2244"
+
+
+def test_cpf_do_certificado_e_autorizado_e_o_de_terceiro_levanta_e2245():
+    assert rules.autorizar_distribuicao(_ator(_CPF), _CPF, None).tipo_consulta == (
+        "InscricaoCertificado"
+    )
+    with pytest.raises(rules.ProcuracaoInexistente) as erro:
+        rules.autorizar_distribuicao(_ator(_CPF), None, _CPF_OUTRO)
+
+    assert erro.value.codigo == "E2245"
+
+
+def test_inscricao_autorizada_e_congelada_e_rejeita_tipo_inesperado():
+    autorizada = rules.InscricaoAutorizada(_CNPJ, "InscricaoCertificado")
+
+    campo = "inscricao"
+    with pytest.raises(FrozenInstanceError):
+        setattr(autorizada, campo, _CNPJ_FILIAL)
+    with pytest.raises(ValueError, match="tipo_consulta"):
+        rules.InscricaoAutorizada(_CNPJ, "Procuracao")
+
+
+def test_referencia_da_chave_acesta_mesma_base_e_rejeita_terceiro_com_e2241():
+    assert rules.conferir_referencia_da_chave(_ator(), _CNPJ_FILIAL) is None
+
+    with pytest.raises(rules.ChaveNaoReferenciaSolicitante) as erro:
+        rules.conferir_referencia_da_chave(_ator(), _CNPJ_TOMADOR)
+
+    assert erro.value.codigo == "E2241"
+
+
+def test_titularidade_da_consulta_rejeita_terceiro_sem_codigo_forjado():
+    assert rules.conferir_titularidade_da_consulta(_ator(), _CNPJ_FILIAL) is None
+
+    with pytest.raises(rules.AcessoDeTerceiro) as erro:
+        rules.conferir_titularidade_da_consulta(_ator(), _CNPJ_TOMADOR)
+
+    assert not hasattr(erro.value, "codigo")
+    assert erro.value.inscricao == _CNPJ_TOMADOR
+
+
+def test_base_de_cnpj_nao_confunde_inscricoes_de_larguras_diferentes():
+    # Um CPF de 11 posições jamais "tem a base" de um CNPJ de 14.
+    with pytest.raises(rules.AcessoDeTerceiro):
+        rules.conferir_titularidade_da_consulta(_ator(_CPF), _CNPJ)
+
+
+# ------------------------------------------------------------------ projeção da substituição
+def _dps_substituindo(*, chave: str, versao: str = "1.01") -> str:
+    """DPS com ``infDPS/subst`` — o gatilho do ``105102`` que a borda precisa reconhecer."""
+    subst = (
+        f"<subst><chSubstda>{chave}</chSubstda><cMotivo>01</cMotivo>"
+        "<xMotivo>Erro na prestação</xMotivo></subst>"
+    )
+    return _dps(versao=versao).replace("</infDPS>", f"{subst}</infDPS>")
+
+
+def test_dps_sem_subst_nao_projet_chave_substituida():
+    assert fatos_da_dps(_dps()).chave_substituida is None
+
+
+def test_dps_com_subst_projet_chave_substituida_sem_conferir_dv():
+    fato = fatos_da_dps(_dps_substituindo(chave="1" * 50))
+
+    assert fato.chave_substituida == "1" * 50
+
+
+def test_fatos_da_dps_de_102_tambem_projet_a_substituicao():
+    fato = fatos_da_dps(_dps_substituindo(versao="1.02", chave="1" * 50))
+
+    assert fato.chave_substituida == "1" * 50
