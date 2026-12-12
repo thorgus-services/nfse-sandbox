@@ -110,16 +110,21 @@ __all__ = [
     "Regras",
 ]
 
-# --------------------------------------------------------------- posições do leiaute 1.01
-# Chave: Cód.Mun.(7) Amb.Ger.(1) Tp.Inscr.(1) Inscrição(14) Nº NFS-e(13) AnoMes(4) Cód.Num.(9)
-# + DV (notas §3.1). O Ambiente é o do simulador e o Cód.Num. é injetado porque o core sorteia
-# na borda, nunca aqui.
+# --------------------------------------------------------------- posições da chave
+# 1.01: Cód.Mun.(7) Amb.Ger.(1) Tp.Inscr.(1) Inscrição(14) Nº NFS-e(13) AnoMes(4) Cód.Num.(9)
+#       + DV (notas §3.1).
+# 1.02: as mesmas 40 posições iniciais + Série da DPS(5) + Cód.Aleat.(4) + DV (design 006 AD-2).
+# O Ambiente é o do simulador e o tail é injetado porque o core sorteia na borda, nunca aqui.
 _AMBIENTE_SEFIN: Final = "2"
 _LARGURA_INSCRICAO: Final = 14
 _LARGURA_NUMERO_NFSE: Final = 13
+_LARGURA_SERIE: Final = 5
+_LARGURA_CODIGO_ALEATORIO: Final = 4
 _LARGURA_CODIGO_NUMERICO: Final = 9
 _LARGURA_CODIGO_EVENTO: Final = 6
 _LARGURA_CHAVE: Final = 50
+# Alfabeto do ``Cód.Aleat.`` 1.02 (``TSIdNFSe``: ``[0-9A-Z]{4}``), nunca ``str.isalnum()``.
+_ALFABETO_CODIGO_ALEATORIO: Final = frozenset("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ")
 # Um ciclo de 11 códigos consecutivos cobre todos os restos do módulo 11 do DV; 32 tentativas
 # deixam folga para códigos que não variem de um em um (gerador da borda/teste).
 _TENTATIVAS_CODIGO_NUMERICO: Final = 32
@@ -250,6 +255,19 @@ def _exigir_digitos(valor: str, campo: str, largura: int) -> None:
         )
 
 
+def _exigir_codigo_aleatorio(valor: str, campo: str) -> None:
+    """``Cód.Aleat.`` 1.02: exatamente 4 posições do alfabeto ``[0-9A-Z]``."""
+    if (
+        not isinstance(valor, str)
+        or len(valor) != _LARGURA_CODIGO_ALEATORIO
+        or any(caractere not in _ALFABETO_CODIGO_ALEATORIO for caractere in valor)
+    ):
+        raise RegistroInvalido(
+            campo,
+            f"precisa de {_LARGURA_CODIGO_ALEATORIO} posições [0-9A-Z], recebido {valor!r}",
+        )
+
+
 def _eh_chave_de_leiaute(valor: str) -> bool:
     return isinstance(valor, str) and valor.isdigit() and len(valor) == _LARGURA_CHAVE
 
@@ -308,17 +326,20 @@ class FichaEmitente:
 
 @dataclass(frozen=True)
 class Operacao:
-    """Instante e código gerador de uma operação — relógio e entropia vêm sempre da borda.
+    """Instante e códigos geradores de uma operação — relógio e entropia vêm sempre da borda.
 
-    ``codigo_numerico_da_chave`` devolve as 9 posições do ``Cód.Num.`` da chave (notas §3.1); a
-    forma é conferida em :func:`_corpo_da_chave`, no uso, porque o core não sorteia.
-    ``autor_evento_fiscal`` é o ``CNPJAutor`` do ``105102`` que a emissão com ``subst`` encadeia;
-    ``None`` (o padrão) desliga esse fluxo — nenhuma fonte do corpus dá o CNPJ do município.
+    ``codigo_numerico_da_chave`` devolve as 9 posições do ``Cód.Num.`` da chave 1.01/1.00 e
+    ``codigo_aleatorio_da_chave`` as 4 posições do ``Cód.Aleat.`` 1.02 (notas §3.1, design 006
+    AD-2); a forma de cada um é conferida em :func:`_corpo_da_chave`, no uso, porque o core não
+    sorteia. ``autor_evento_fiscal`` é o ``CNPJAutor`` do ``105102`` que a emissão com ``subst``
+    encadeia; ``None`` (o padrão) desliga esse fluxo — nenhuma fonte do corpus dá o CNPJ do
+    município.
     """
 
     agora: datetime
     plataforma: Plataforma
     codigo_numerico_da_chave: Callable[[], str]
+    codigo_aleatorio_da_chave: Callable[[], str]
     ficha_do_emitente: Callable[[FatosDps], FichaEmitente]
     autor_evento_fiscal: str | None = None
 
@@ -326,6 +347,8 @@ class Operacao:
         _exigir_instante(self.agora, "agora")
         if not isinstance(self.plataforma, Plataforma):
             raise RegistroInvalido("plataforma", "deve ser Plataforma")
+        if not callable(self.codigo_aleatorio_da_chave):
+            raise RegistroInvalido("codigo_aleatorio_da_chave", "deve ser um callable")
         if not callable(self.ficha_do_emitente):
             raise RegistroInvalido("ficha_do_emitente", "deve ser um callable")
         if self.autor_evento_fiscal is not None:
@@ -798,10 +821,12 @@ class ConsultaPorChave:
 def _corpo_da_chave(fatos: FatosDps, nsu: int, operacao: Operacao) -> str:
     """As 49 posições do corpo: município e inscrição do **emitente**, número = NSU distribuído.
 
-    O ``Cód.Num.`` vem da borda e é **repetido até o DV ser computável**: o módulo 11 oficial
-    tem restos sem clamp documentado (notas §3.2), então um código fixo ou sorteado uma única
-    vez deixaria ~3/11 dos NSUs sem chave. A forma é conferida a cada tentativa; a entropia
-    continua na borda, nunca aqui.
+    O tail depende do leiaute do ``@versao`` (design 006 AD-2): 1.01/1.00 fecha com o
+    ``Cód.Num.`` de 9 posições; 1.02 acrescenta a ``Série da DPS`` (5) e fecha com o
+    ``Cód.Aleat.`` de 4 posições. Nos dois casos o código vem da borda e é **repetido até o DV
+    ser computável**: o módulo 11 oficial tem restos sem clamp documentado (notas §3.2), então um
+    código fixo ou sorteado uma única vez deixaria ~3/11 dos NSUs sem chave. Corpo com letras
+    (``LacunaMapeamentoAlfanumerico``) propaga — não forjamos o DV alfanumérico (AD-3).
     """
     prefixo = "".join(
         (
@@ -813,6 +838,15 @@ def _corpo_da_chave(fatos: FatosDps, nsu: int, operacao: Operacao) -> str:
             operacao.agora.strftime(_MASCARA_ANO_MES),
         )
     )
+    if operacao.leiaute_de(fatos.versao) is Leiaute.V1_02:
+        return _corpo_do_leiaute_102(
+            prefixo + fatos.serie.zfill(_LARGURA_SERIE), operacao
+        )
+    return _corpo_do_leiaute_101(prefixo, operacao)
+
+
+def _corpo_do_leiaute_101(prefixo: str, operacao: Operacao) -> str:
+    """Tail 1.01/1.00: ``Cód.Num.`` de 9 posições repetido até o DV módulo 11 fechar."""
     for _ in range(_TENTATIVAS_CODIGO_NUMERICO):
         codigo = operacao.codigo_numerico_da_chave()
         _exigir_digitos(codigo, "codigo_numerico_da_chave", _LARGURA_CODIGO_NUMERICO)
@@ -824,6 +858,27 @@ def _corpo_da_chave(fatos: FatosDps, nsu: int, operacao: Operacao) -> str:
         return corpo
     raise RegistroInvalido(
         "codigo_numerico_da_chave",
+        f"nenhum dos {_TENTATIVAS_CODIGO_NUMERICO} códigos gerados tem DV computável",
+    )
+
+
+def _corpo_do_leiaute_102(prefixo: str, operacao: Operacao) -> str:
+    """Tail 1.02: ``Cód.Aleat.`` de 4 posições repetido até o DV módulo 11 fechar.
+
+    Só captura :class:`LacunaDvNaoDocumentada`; um corpo com letras levanta
+    :class:`LacunaMapeamentoAlfanumerico`, que propaga como rejeição (AD-3).
+    """
+    for _ in range(_TENTATIVAS_CODIGO_NUMERICO):
+        codigo = operacao.codigo_aleatorio_da_chave()
+        _exigir_codigo_aleatorio(codigo, "codigo_aleatorio_da_chave")
+        corpo = prefixo + codigo
+        try:
+            calcular_dv(corpo)
+        except LacunaDvNaoDocumentada:
+            continue
+        return corpo
+    raise RegistroInvalido(
+        "codigo_aleatorio_da_chave",
         f"nenhum dos {_TENTATIVAS_CODIGO_NUMERICO} códigos gerados tem DV computável",
     )
 

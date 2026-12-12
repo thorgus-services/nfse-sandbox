@@ -8,9 +8,9 @@ estado global.
 
 Decisões que só existem nesta camada:
 
-- **um único ``Operacao`` por app**, com ``agora`` substituído por requisição nos routers; o
-  ``Cód.Num.`` da chave vem de um contador determinístico (o core repete a chamada até o DV ser
-  computável — a lacuna oficial do módulo 11 não é inventada);
+- **um único ``Operacao`` por app**, com ``agora`` substituído por requisição nos routers; os
+  tails da chave (``Cód.Num.`` 1.01 e ``Cód.Aleat.`` 1.02) vêm de contadores determinísticos (o
+  core repete a chamada até o DV ser computável — a lacuna oficial do módulo 11 não é inventada);
 - **material de assinatura do simulator** lido de ``certs_dir`` (``emitente.crt``/``emitente.key``),
   o mesmo par que o README usa como cliente mTLS;
 - **``check_same_thread=False``** na conexão: os handlers síncronos do FastAPI rodam no threadpool
@@ -90,6 +90,7 @@ _BASE_SEFIN_ALTERNATIVA: Final = "/API/SefinNacional"
 _PREFIXO_PARAMETRIZACAO: Final = "/parametrizacao"
 _FUSO: Final = timezone(timedelta(hours=-3))
 _MODULO_CODIGO: Final = 10**9
+_MODULO_CODIGO_ALEATORIO: Final = 10**4
 _CEP_DO_SIMULADOR: Final = "01001000"
 
 _UF_POR_CODIGO_ESTADO: Final[Mapping[str, str]] = {
@@ -162,9 +163,15 @@ def _agora() -> datetime:
 
 
 def _gerador_de_codigos() -> Callable[[], str]:
-    """``Cód.Num.`` de 9 posições; o core repete a chamada até o DV ser computável."""
+    """``Cód.Num.`` de 9 posições (1.01); o core repete a chamada até o DV ser computável."""
     sequencia = count()
     return lambda: f"{next(sequencia) % _MODULO_CODIGO:09d}"
+
+
+def _gerador_de_codigos_aleatorios() -> Callable[[], str]:
+    """``Cód.Aleat.`` de 4 posições (1.02); numérico é subconjunto válido de ``[0-9A-Z]``."""
+    sequencia = count()
+    return lambda: f"{next(sequencia) % _MODULO_CODIGO_ALEATORIO:04d}"
 
 
 # ------------------------------------------------------------------------------------ data/
@@ -352,6 +359,7 @@ def _operacao(settings: Settings, catalogo: _Catalogo) -> Operacao:
         agora=_agora(),
         plataforma=Plataforma(settings.versao_aplicativo, TAMANHO_MAXIMO_DO_LOTE),
         codigo_numerico_da_chave=_gerador_de_codigos(),
+        codigo_aleatorio_da_chave=_gerador_de_codigos_aleatorios(),
         ficha_do_emitente=partial(_ficha_do_emitente, catalogo=catalogo),
     )
 
