@@ -305,6 +305,12 @@ def _gerador_de_codigo(sequencia: store.SequenciaNsuSqlite) -> Callable[[], str]
     return gerar
 
 
+def _gerador_de_codigo_aleatorio() -> Callable[[], str]:
+    """``Cód.Aleat.`` de 4 posições (1.02); o core repete até o DV fechar."""
+    sequencia = iter(range(10**4))
+    return lambda: f"{next(sequencia):04d}"
+
+
 class _CertificadoNoEscopo:
     """Preenche `client_cert` no escopo HTTP, como o protocolo mTLS do T15 fará."""
 
@@ -363,6 +369,7 @@ def _montar(
         agora=agora,
         plataforma=Plataforma(_VERSAO_APLICATIVO, 10),
         codigo_numerico_da_chave=_gerador_de_codigo(sequencia),
+        codigo_aleatorio_da_chave=_gerador_de_codigo_aleatorio(),
         ficha_do_emitente=_ficha,
     )
     dependencias = sefin.DependenciasSefin(

@@ -24,6 +24,7 @@ import pytest
 from nfse_sandbox.core import eventos as eventos_modulo
 from nfse_sandbox.core import nfse as nfse_modulo
 from nfse_sandbox.core import rules
+from nfse_sandbox.core import use_cases as use_cases_modulo
 from nfse_sandbox.core.codec import PayloadInvalido, XmlMalformado
 from nfse_sandbox.core.ids import (
     Chave,
@@ -31,7 +32,9 @@ from nfse_sandbox.core.ids import (
     IdDps,
     IdDpsInvalido,
     LacunaDvNaoDocumentada,
+    LacunaMapeamentoAlfanumerico,
     Leiaute,
+    calcular_dv,
 )
 from nfse_sandbox.core.ports import (
     RegistroDps,
@@ -96,6 +99,7 @@ pytestmark = pytest.mark.unit
 _NS = 'xmlns="http://www.sped.fazenda.gov.br/nfse"'
 _MUN = "3550308"
 _CNPJ = "11222333000181"
+_CNPJ_ALFANUMERICO = "12ABC34501DE35"
 _CNPJ_FILIAL = "11222333000199"
 _CNPJ_TOMADOR = "99887766000155"
 _CNPJ_AUTOR_FISCAL = "33333333000199"
@@ -141,6 +145,15 @@ def _chave_valida(numero: int, **mudanca: Any) -> Chave:
 def _chave_de_rota(numero: int, **mudanca: Any) -> str:
     """As 50 posições que o contrato chama de ``chaveAcesso`` (corpo + DV)."""
     return _chave_valida(numero, **mudanca).valor.removeprefix("NFS")
+
+
+def _dv_computavel(corpo: str) -> bool:
+    """Verdadeiro quando ``ids.calcular_dv`` fecha (fora da lacuna oficial 0/1/10)."""
+    try:
+        calcular_dv(corpo)
+    except LacunaDvNaoDocumentada:
+        return False
+    return True
 
 
 # ``Cód.Num.`` (9 posições) com DV módulo 11 computável, por NSU da inscrição base. Com um
@@ -484,6 +497,12 @@ def _gerador_de_codigo(banco: Banco) -> Callable[[], str]:
     return gerar
 
 
+def _gerador_de_codigo_aleatorio() -> Callable[[], str]:
+    """``Cód.Aleat.`` de 4 posições variando a cada chamada (o core repete até o DV fechar)."""
+    sequencia = iter(range(10**4))
+    return lambda: f"{next(sequencia):04d}"
+
+
 def _operacao(
     banco: Banco,
     *,
@@ -491,11 +510,15 @@ def _operacao(
     tamanho_lote: int = 10,
     agora: datetime = _AGORA,
     ficha_do_emitente: Callable[[Any], FichaEmitente] | None = None,
+    codigo_aleatorio_da_chave: Callable[[], str] | None = None,
 ) -> Operacao:
     return Operacao(
         agora=agora,
         plataforma=Plataforma(_VER_APLIC, tamanho_lote),
         codigo_numerico_da_chave=_gerador_de_codigo(banco),
+        codigo_aleatorio_da_chave=(
+            codigo_aleatorio_da_chave or _gerador_de_codigo_aleatorio()
+        ),
         ficha_do_emitente=ficha_do_emitente or (lambda fatos: _ficha()),
         autor_evento_fiscal=autor_evento_fiscal,
     )
@@ -1414,6 +1437,7 @@ def test_operacao_valida_codigo_numerico_e_plataforma() -> None:
             agora=_AGORA.replace(tzinfo=None),
             plataforma=Plataforma(_VER_APLIC, 10),
             codigo_numerico_da_chave=_gerador_de_codigo(cenario.banco),
+            codigo_aleatorio_da_chave=_gerador_de_codigo_aleatorio(),
             ficha_do_emitente=lambda fatos: _ficha(),
         )
 
@@ -1475,6 +1499,54 @@ def test_codigo_numerico_e_repetido_ate_o_dv_ser_computavel() -> None:
     assert emitida.nsu == 1
     assert codigos == []
     assert Chave.parse(f"NFS{emitida.chave}", Leiaute.V1_01).dv_verificado
+
+
+def test_corpo_da_chave_102_concatena_serie_e_codigo_aleatorio() -> None:
+    """Tail 1.02 = Série da DPS (5) + Cód.Aleat. (4), sem o Cód.Num. de 9 (design 006 AD-2)."""
+    fatos = rules.fatos_da_dps(_dps(serie="7", versao="1.02"))
+    prefixo = (
+        f"{_MUN}2" + "2" + _CNPJ + "0000000000001" + _AGORA.strftime("%y%m") + "00007"
+    )
+    codigo = next(
+        candidato
+        for candidato in (f"{numero:04d}" for numero in range(10**4))
+        if _dv_computavel(prefixo + candidato)
+    )
+    operacao = replace(_operacao(Banco()), codigo_aleatorio_da_chave=lambda: codigo)
+
+    corpo = use_cases_modulo._corpo_da_chave(fatos, 1, operacao)
+
+    assert corpo == prefixo + codigo
+    assert len(corpo) == 49
+
+
+def test_corpo_da_chave_102_com_cnpj_alfanumerico_propaga_a_lacuna() -> None:
+    """Corpo com letras não forja DV: ``LacunaMapeamentoAlfanumerico`` propaga (AD-3)."""
+    fatos = rules.fatos_da_dps(
+        _dps(inscricao_prestador=_CNPJ_ALFANUMERICO, versao="1.02")
+    )
+    operacao = replace(_operacao(Banco()), codigo_aleatorio_da_chave=lambda: "0000")
+
+    with pytest.raises(LacunaMapeamentoAlfanumerico):
+        use_cases_modulo._corpo_da_chave(fatos, 1, operacao)
+
+
+def test_operacao_recusa_codigo_aleatorio_com_forma_invalida() -> None:
+    fatos = rules.fatos_da_dps(_dps(serie="1", versao="1.02"))
+
+    for invalido in ("ABC", "ABCDE", "ABC!", "abcd"):
+        operacao = replace(
+            _operacao(Banco()), codigo_aleatorio_da_chave=lambda c=invalido: c
+        )
+        with pytest.raises(RegistroInvalido):
+            use_cases_modulo._corpo_da_chave(fatos, 1, operacao)
+
+
+def test_operacao_recusa_codigo_aleatorio_que_nao_e_callable() -> None:
+    nao_callable: Any = "0000"
+
+    with pytest.raises(RegistroInvalido):
+        replace(_operacao(Banco()), codigo_aleatorio_da_chave=nao_callable)
 
 
 def test_pedido_de_emissao_exige_payload_e_ator() -> None:
