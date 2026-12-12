@@ -1,0 +1,362 @@
+{
+  "dataset": "parametrizacao",
+  "versao": "1.00",
+  "publicado_em": "2026-12-12",
+  "fonte": {
+    "contrato": "docs/nfse-nacional-simulador.openapi.yaml",
+    "swagger_oficial": "docs/official/swagger/adn-parametros-municiapais.json",
+    "xsd": [
+      "docs/official/xsd/1.01/tiposComplexos_v1.01.xsd",
+      "docs/official/xsd/1.01/tiposSimples_v1.01.xsd"
+    ],
+    "anexos": [
+      "Anexo I 1.02 `RN DPS_NFS-e 1.02`!D209 (exceção do E0084)",
+      "Anexo II 1.02 `RN EVENTO_PED.REG.EVENTO`!D33/D34 (E0822/E0823)",
+      "tiposSimples_v1.01.xsd `TSRegEspTrib`, `TSTipoRetISSQN` (via `tiposComplexos_v1.01.xsd`), `TSNumBeneficioMunicipal`"
+    ]
+  },
+  "notas": [
+    "Formato interno `snake_case` de propósito: quem reproduz o casing do contrato (`Aliquota/Incidencia`, `parametrosConvenio`, `codigoCompleto`, inclusive o erro de grafia `permiteAproveitametoDeCreditos`) é `api/models.py` na borda, nunca o dataset. Os nomes seguem campo a campo os schemas de consulta do swagger oficial.",
+    "Três municípios parametrizados com perfis deliberadamente distintos: `3550308` é o caminho feliz completo; `2507507` concentra os cenários de rejeição configuráveis de `core/rules.py` (E0084/E0120 por cadastro e E0822/E0823 por prazo/valor apertados); `5300108` é o município não aderente, onde o E0625 não tem como disparar e não há prazo nem limite de cancelamento parametrizados. `3304557` e os demais de `municipios.json` ficam **sem** entrada alguma de propósito: são o 404 «município/serviço sem parametrização».",
+    "`cenarios_de_regra` não existe no contrato — é a leitura de simulação dos parâmetros que a fonte nomeia sem fixar (Anexo II 1.02!D33/D34 dizem apenas «conforme parametrização do município emissor»). `estabelecimento_no_municipio` e `informacoes_complementares_no_cnc` substituem os cadastros que o simulador não modela (CNPJ/RFB e CNC NFS-e). `prazo_cancelamento_dias` vira `timedelta` e `limite_valor_cancelamento` vira `Decimal` no `ParametrizacaoMunicipal` de `core/rules.py`; `null` em qualquer um dos dois significa «sem parâmetro parametrizado», que é o caso em que a regra não pode violar.",
+    "Dinheiro e percentual são texto (`\"5.00\"`) para o composition root construir `Decimal` sem deriva de ponto flutuante; o contrato declara `Aliq`/`reducaoPercentualBC`/`aliquotaDiferenciada` como `number(double)`, então a conversão para float acontece só na resposta, na borda. Instantes usam o mesmo formato do leiaute (`YYYY-MM-DDTHH:MM:SS-03:00`, parseável por `datetime.fromisoformat`).",
+    "Semântica **não documentada** no corpus (registrada como lacuna, não inferida): `TipoConvenio` (1|2), `TipoSimNao` (0|1|-1), `TipoSituacaoEmissaoPadraoContribuintesRFB` (0|1|-1) e `TipoConfiguracaoRegimeEspecial` (1|2|3) aparecem nos swaggers sem descrição de valor. Os números aqui são escolhas de simulação dentro do enumerado do contrato; `situacao` do regime é sempre `1` exatamente por isso. Já `codigo_regime` é o `TSRegEspTrib` oficial, que é um dígito só (0 Nenhum, 1 Ato Cooperado, 2 Estimativa, 3 Microempresa Municipal, 4 Notário ou Registrador, 5 Profissional Autônomo, 6 Sociedade de Profissionais, 9 Outros), com `nome_regime` transcrito da anotação do tipo, e `tipos_retencao` é o `tpRetISSQN` do XSD (1 Não retido, 2 Retido pelo tomador, 3 Retido pelo intermediário).",
+    "`codigo_servico` (nas alíquotas, nos regimes e em `beneficios[].servicos`) e `codigo_completo` (em `retencoes.municipais[].servicos`) guardam o `c_trib_nac` de 6 posições — a única forma que o corpus define. O «código completo do serviço» que o contrato menciona como alternativa nunca tem formato documentado em nenhuma fonte local, então a borda reproduz o valor tal como parametrizado (ver `servicos.json`).",
+    "`beneficios[].numero_beneficio` respeita o critério oficial de `TSNumBeneficioMunicipal`: 7 posições do IBGE + 2 do tipo de parametrização (01 legislação, 02 regimes especiais, 03 retenções, 04 outros benefícios) + 5 sequenciais. É a chave que `ParametrizacaoMunicipal.tipos_beneficio` recebe do `BM/nBM` da DPS (o `codigoBeneficio` do contrato); só os tipos `1` (isenção) e `4` (alíquota diferenciada) afastam o `E0625` (`core/rules.py`).",
+    "`contribuintes` fica ausente dos benefícios: preencher `BeneficioInscricao` exigiria um CNPJ/CPF de terceiro (dado fiscal real, proibido no simulador) e um valor de `TipoInscricao` (0..4) cuja semântica nenhuma fonte local documenta. O campo é `nullable` no contrato.",
+    "Nenhum dado fiscal real: não há chave de acesso, inscrição de terceiro, número de documento nem alíquota obtida de nota emitida. As alíquotas, prazos e limites são valores de configuração do simulador."
+  ],
+  "parametrizacoes": [
+    {
+      "codigo_municipio": "3550308",
+      "perfil": "aderente completo — caminho feliz de emissão, evento e consulta",
+      "convenio": {
+        "tipo_convenio": 1,
+        "aderente_ambiente_nacional": 1,
+        "aderente_emissor_nacional": 1,
+        "aderente_man": 1,
+        "situacao_emissao_padrao_contribuintes_rfb": 1,
+        "permite_aproveitamento_de_creditos": false
+      },
+      "cenarios_de_regra": {
+        "estabelecimento_no_municipio": true,
+        "informacoes_complementares_no_cnc": true,
+        "prazo_cancelamento_dias": 30,
+        "limite_valor_cancelamento": "100000.00"
+      },
+      "aliquotas": [
+        {
+          "codigo_servico": "010101",
+          "incidencia": "ISSQN devido no município do estabelecimento do prestador",
+          "aliquota": "4.50",
+          "data_inicio_vigencia": "2024-01-01T00:00:00-03:00",
+          "data_fim_vigencia": "2024-12-31T23:59:59-03:00"
+        },
+        {
+          "codigo_servico": "010101",
+          "incidencia": "ISSQN devido no município do estabelecimento do prestador",
+          "aliquota": "5.00",
+          "data_inicio_vigencia": "2025-01-01T00:00:00-03:00",
+          "data_fim_vigencia": null
+        },
+        {
+          "codigo_servico": "010201",
+          "incidencia": "ISSQN devido no município do estabelecimento do prestador",
+          "aliquota": "5.00",
+          "data_inicio_vigencia": "2025-01-01T00:00:00-03:00",
+          "data_fim_vigencia": null
+        },
+        {
+          "codigo_servico": "010301",
+          "incidencia": "ISSQN devido no município do estabelecimento do prestador",
+          "aliquota": "5.00",
+          "data_inicio_vigencia": "2025-01-01T00:00:00-03:00",
+          "data_fim_vigencia": null
+        },
+        {
+          "codigo_servico": "010302",
+          "incidencia": "ISSQN devido no município do estabelecimento do prestador",
+          "aliquota": "5.00",
+          "data_inicio_vigencia": "2025-01-01T00:00:00-03:00",
+          "data_fim_vigencia": null
+        },
+        {
+          "codigo_servico": "070101",
+          "incidencia": "ISSQN devido no município do estabelecimento do prestador",
+          "aliquota": "3.00",
+          "data_inicio_vigencia": "2025-01-01T00:00:00-03:00",
+          "data_fim_vigencia": null
+        },
+        {
+          "codigo_servico": "140101",
+          "incidencia": "ISSQN devido no município do estabelecimento do prestador",
+          "aliquota": "5.00",
+          "data_inicio_vigencia": "2025-01-01T00:00:00-03:00",
+          "data_fim_vigencia": null
+        },
+        {
+          "codigo_servico": "200101",
+          "incidencia": "ISSQN devido no município do local da prestação",
+          "aliquota": "2.00",
+          "data_inicio_vigencia": "2025-01-01T00:00:00-03:00",
+          "data_fim_vigencia": null
+        },
+        {
+          "codigo_servico": "250101",
+          "incidencia": "ISSQN devido no município do estabelecimento do prestador",
+          "aliquota": "2.00",
+          "data_inicio_vigencia": "2025-01-01T00:00:00-03:00",
+          "data_fim_vigencia": null
+        },
+        {
+          "codigo_servico": "400101",
+          "incidencia": "ISSQN devido no município do estabelecimento do prestador",
+          "aliquota": "5.00",
+          "data_inicio_vigencia": "2025-01-01T00:00:00-03:00",
+          "data_fim_vigencia": null
+        },
+        {
+          "codigo_servico": "990101",
+          "incidencia": "Serviço sem incidência de ISSQN",
+          "aliquota": "0.00",
+          "data_inicio_vigencia": "2025-01-01T00:00:00-03:00",
+          "data_fim_vigencia": null
+        }
+      ],
+      "regimes_especiais": [
+        {
+          "codigo_servico": "010101",
+          "codigo_regime": "5",
+          "nome_regime": "Profissional Autônomo",
+          "situacao": 1,
+          "data_inicio_vigencia": "2025-01-01T00:00:00-03:00",
+          "data_fim_vigencia": null,
+          "observacoes": "Regime parametrizado pelo município para o serviço 010101"
+        },
+        {
+          "codigo_servico": "010201",
+          "codigo_regime": "3",
+          "nome_regime": "Microempresa Municipal",
+          "situacao": 1,
+          "data_inicio_vigencia": "2025-01-01T00:00:00-03:00",
+          "data_fim_vigencia": null,
+          "observacoes": null
+        },
+        {
+          "codigo_servico": "170101",
+          "codigo_regime": "1",
+          "nome_regime": "Ato Cooperado (Cooperativa)",
+          "situacao": 1,
+          "data_inicio_vigencia": "2024-01-01T00:00:00-03:00",
+          "data_fim_vigencia": "2024-12-31T23:59:59-03:00",
+          "observacoes": "Vigência encerrada — só aparece em competência histórica"
+        }
+      ],
+      "retencoes": {
+        "artigo_sexto": {
+          "habilitado": true,
+          "historico": [
+            {
+              "data_inicio_vigencia": "2024-01-01T00:00:00-03:00",
+              "data_fim_vigencia": "2024-12-31T23:59:59-03:00"
+            },
+            {
+              "data_inicio_vigencia": "2025-01-01T00:00:00-03:00",
+              "data_fim_vigencia": null
+            }
+          ]
+        },
+        "municipais": [
+          {
+            "descricao": "Retenção pelo tomador estabelecido no município de incidência",
+            "data_inicio_vigencia": "2025-01-01T00:00:00-03:00",
+            "data_fim_vigencia": null,
+            "tipos_retencao": [2],
+            "servicos": [
+              {
+                "codigo_completo": "070101",
+                "historico": [
+                  {
+                    "data_inicio_vigencia": "2025-01-01T00:00:00-03:00",
+                    "data_fim_vigencia": null
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "descricao": "Retenção pelo intermediário da operação",
+            "data_inicio_vigencia": "2025-01-01T00:00:00-03:00",
+            "data_fim_vigencia": null,
+            "tipos_retencao": [3],
+            "servicos": [
+              {
+                "codigo_completo": "200101",
+                "historico": [
+                  {
+                    "data_inicio_vigencia": "2025-01-01T00:00:00-03:00",
+                    "data_fim_vigencia": null
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "beneficios": [
+        {
+          "numero_beneficio": "35503080100001",
+          "descricao": "Isenção de ISSQN para desenvolvimento de sistemas prestado a beneficiário cadastrado",
+          "tipo_beneficio": 1,
+          "tipo_reducao_bc": null,
+          "reducao_percentual_bc": null,
+          "aliquota_diferenciada": null,
+          "restrito_ao_municipio": true,
+          "data_inicio_vigencia": "2025-01-01T00:00:00-03:00",
+          "data_fim_vigencia": null,
+          "servicos": [
+            {
+              "codigo_servico": "010101",
+              "data_inicio_vigencia": "2025-01-01T00:00:00-03:00",
+              "data_fim_vigencia": null
+            }
+          ]
+        },
+        {
+          "numero_beneficio": "35503080400001",
+          "descricao": "Alíquota diferenciada para serviços de engenharia",
+          "tipo_beneficio": 4,
+          "tipo_reducao_bc": null,
+          "reducao_percentual_bc": null,
+          "aliquota_diferenciada": "2.50",
+          "restrito_ao_municipio": false,
+          "data_inicio_vigencia": "2025-01-01T00:00:00-03:00",
+          "data_fim_vigencia": null,
+          "servicos": [
+            {
+              "codigo_servico": "070101",
+              "data_inicio_vigencia": "2025-01-01T00:00:00-03:00",
+              "data_fim_vigencia": null
+            }
+          ]
+        },
+        {
+          "numero_beneficio": "35503080400002",
+          "descricao": "Alíquota diferenciada encerrada em 2024",
+          "tipo_beneficio": 4,
+          "tipo_reducao_bc": null,
+          "reducao_percentual_bc": null,
+          "aliquota_diferenciada": "2.00",
+          "restrito_ao_municipio": true,
+          "data_inicio_vigencia": "2024-01-01T00:00:00-03:00",
+          "data_fim_vigencia": "2024-12-31T23:59:59-03:00",
+          "servicos": [
+            {
+              "codigo_servico": "140101",
+              "data_inicio_vigencia": "2024-01-01T00:00:00-03:00",
+              "data_fim_vigencia": "2024-12-31T23:59:59-03:00"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "codigo_municipio": "2507507",
+      "perfil": "cenários de rejeição configuráveis — E0084, E0120, E0822 e E0823",
+      "convenio": {
+        "tipo_convenio": 1,
+        "aderente_ambiente_nacional": 1,
+        "aderente_emissor_nacional": 1,
+        "aderente_man": 0,
+        "situacao_emissao_padrao_contribuintes_rfb": 1,
+        "permite_aproveitamento_de_creditos": false
+      },
+      "cenarios_de_regra": {
+        "estabelecimento_no_municipio": false,
+        "informacoes_complementares_no_cnc": false,
+        "prazo_cancelamento_dias": 1,
+        "limite_valor_cancelamento": "1000.00"
+      },
+      "aliquotas": [
+        {
+          "codigo_servico": "010101",
+          "incidencia": "ISSQN devido no município do estabelecimento do prestador",
+          "aliquota": "5.00",
+          "data_inicio_vigencia": "2025-01-01T00:00:00-03:00",
+          "data_fim_vigencia": null
+        },
+        {
+          "codigo_servico": "170101",
+          "incidencia": "ISSQN devido no município do estabelecimento do prestador",
+          "aliquota": "4.00",
+          "data_inicio_vigencia": "2025-01-01T00:00:00-03:00",
+          "data_fim_vigencia": null
+        }
+      ],
+      "regimes_especiais": [],
+      "retencoes": {
+        "artigo_sexto": {
+          "habilitado": false,
+          "historico": []
+        },
+        "municipais": []
+      },
+      "beneficios": [
+        {
+          "numero_beneficio": "25075070400001",
+          "descricao": "Alíquota diferenciada municipal para consultoria",
+          "tipo_beneficio": 4,
+          "tipo_reducao_bc": null,
+          "reducao_percentual_bc": null,
+          "aliquota_diferenciada": "3.00",
+          "restrito_ao_municipio": true,
+          "data_inicio_vigencia": "2025-01-01T00:00:00-03:00",
+          "data_fim_vigencia": null,
+          "servicos": [
+            {
+              "codigo_servico": "170101",
+              "data_inicio_vigencia": "2025-01-01T00:00:00-03:00",
+              "data_fim_vigencia": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "codigo_municipio": "5300108",
+      "perfil": "não aderente ao ambiente nacional — sem E0625, sem prazo nem limite de cancelamento",
+      "convenio": {
+        "tipo_convenio": 2,
+        "aderente_ambiente_nacional": 0,
+        "aderente_emissor_nacional": 0,
+        "aderente_man": 0,
+        "situacao_emissao_padrao_contribuintes_rfb": 0,
+        "permite_aproveitamento_de_creditos": null
+      },
+      "cenarios_de_regra": {
+        "estabelecimento_no_municipio": true,
+        "informacoes_complementares_no_cnc": true,
+        "prazo_cancelamento_dias": null,
+        "limite_valor_cancelamento": null
+      },
+      "aliquotas": [
+        {
+          "codigo_servico": "170101",
+          "incidencia": "ISSQN devido no município de incidência informado na DPS",
+          "aliquota": "5.00",
+          "data_inicio_vigencia": "2025-01-01T00:00:00-03:00",
+          "data_fim_vigencia": null
+        }
+      ],
+      "regimes_especiais": [],
+      "retencoes": {
+        "artigo_sexto": {
+          "habilitado": false,
+          "historico": []
+        },
+        "municipais": []
+      },
+      "beneficios": []
+    }
+  ]
+}

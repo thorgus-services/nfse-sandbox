@@ -1,0 +1,70 @@
+{
+  "dataset": "municipios",
+  "versao": "1.00",
+  "publicado_em": "2025-12-10",
+  "fonte": {
+    "arquivo": "docs/official/anexos-dominio/anexo_a-municipio_ibge-paises_iso2-v1-00-snnfse-20251210.xlsx",
+    "abas": ["TAB.MUN_IBGE", "TAB.LOC.GERAL"]
+  },
+  "notas": [
+    "Subconjunto escolhido do Anexo A: os municípios usados pelos cenários de simulação como emissor/de incidência, mais alguns sem parametrização alguma (para o 404 de `/parametrizacao/`). Os campos `codigo_ibge` e `nome` são transcritos verbatim de `TAB.MUN_IBGE` (colunas CÓDIGO COMPLETO e NOME MUNICÍPIO); `nome_uf` vem de NOME UF.",
+    "A coluna `Sigla UF` do Anexo A só é preenchida na primeira linha de cada bloco de estado (células mescladas), então o dataset não a reproduz: quem precisa da sigla usa os dois primeiros dígitos de `codigo_ibge`, que são o próprio código da UF na tabela IBGE.",
+    "`localidades_gerais` é a aba `TAB.LOC.GERAL` (código 0000000 = ÁGUAS MARÍTIMAS). A regra de incidência do Anexo I 1.01 `MUN.INCID_INFO.SERV.` (nota do cabeçalho) admite `cLocPrestacao = 0000000` para qualquer serviço exceto o subitem 200101, onde a localidade de incidência passa a ser o próprio LP informado.",
+    "Todos os códigos têm as 7 posições de `TSCodMunIBGE` (`docs/official/xsd/1.01/tiposSimples_v1.01.xsd`), por isso são guardados como texto: o contrato declara `codigoMunicipio` como inteiro, mas o zero à esquerda de `0000000` só sobrevive na forma textual.",
+    "Nenhum dado fiscal real: a tabela IBGE é de conhecimento público e aqui só existem código e topônimos."
+  ],
+  "municipios": [
+    {
+      "codigo_ibge": "1100015",
+      "nome": "Alta Floresta D'Oeste",
+      "nome_uf": "Rondônia"
+    },
+    {
+      "codigo_ibge": "2507507",
+      "nome": "João Pessoa",
+      "nome_uf": "Paraíba"
+    },
+    {
+      "codigo_ibge": "2927408",
+      "nome": "Salvador",
+      "nome_uf": "Bahia"
+    },
+    {
+      "codigo_ibge": "3106200",
+      "nome": "Belo Horizonte",
+      "nome_uf": "Minas Gerais"
+    },
+    {
+      "codigo_ibge": "3304557",
+      "nome": "Rio de Janeiro",
+      "nome_uf": "Rio de Janeiro"
+    },
+    {
+      "codigo_ibge": "3550308",
+      "nome": "São Paulo",
+      "nome_uf": "São Paulo"
+    },
+    {
+      "codigo_ibge": "4106902",
+      "nome": "Curitiba",
+      "nome_uf": "Paraná"
+    },
+    {
+      "codigo_ibge": "5002704",
+      "nome": "Campo Grande",
+      "nome_uf": "Mato Grosso do Sul"
+    },
+    {
+      "codigo_ibge": "5300108",
+      "nome": "Brasília",
+      "nome_uf": "Distrito Federal"
+    }
+  ],
+  "localidades_gerais": [
+    {
+      "codigo_ibge": "0000000",
+      "nome": "ÁGUAS MARÍTIMAS",
+      "nome_uf": null
+    }
+  ]
+}

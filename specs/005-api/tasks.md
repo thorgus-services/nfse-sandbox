@@ -93,7 +93,7 @@
     - Teste unitário: `101101`/`105102`, `subst`→`105102`, e tipo não suportado levanta erro;
       resultado bem-formado.
 
-- [ ] **T08:** Datasets estáticos — `data/*.json`
+- [x] **T08:** Datasets estáticos — `data/*.json`
   - **Files:** `src/nfse_sandbox/data/municipios.json`, `src/nfse_sandbox/data/servicos.json`,
     `src/nfse_sandbox/data/parametrizacao.json`
   - **Acceptance:**
