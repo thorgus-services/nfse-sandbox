@@ -47,6 +47,8 @@ _CHAVE_COM_DV_TROCADO = (_CHAVE[:-1] + "0", _CHAVE[:-1] + "9")
 _CHAVE_SUBSTITUTA = "NFS35503082211222333000181000000000010026129876543215"
 _SUBSTITUTA = "35503082211222333000181000000000010026129876543215"
 _CHAVE_102 = "NFS355030822AB2223330001810000000000100261200001ABCD1"
+# As mesmas 50 posições de ``TSChaveNFSe`` do leiaute 1.02 (letras fora do DV).
+_CHAVE_102_POSICOES = "355030822AB2223330001810000000000100261200001ABCD1"
 # Os 14 tipos do ``choice`` de ``tiposEventos_v1.01.xsd``:129–212 que o simulador não gera.
 _CODIGOS_NAO_SUPORTADOS = (
     "101103",
@@ -319,19 +321,11 @@ def test_construir_evento_recusa_codigo_com_mais_de_seis_digitos() -> None:
 
 
 # ---------------------------------------------------------------- leiaute herdado do pedido
-@pytest.mark.parametrize("versao", ["1.00", "1.01"])
+@pytest.mark.parametrize("versao", ["1.00", "1.01", "1.02"])
 def test_construir_evento_herda_o_versao_literal_do_pedido(versao: str) -> None:
     xml = _evento(_pedido(versao=versao))
     assert _raiz(xml).get("versao") == versao
     assert _raiz(xml).tag == f"{_SPED}evento"
-
-
-def test_construir_evento_rejeita_o_leiaute_102_sem_rebaixar() -> None:
-    with pytest.raises(LeiauteEventoNaoSuportado) as erro:
-        _evento(_pedido(versao="1.02"))
-    assert erro.value.versao == "1.02"
-    assert "1.02" in str(erro.value)
-    assert not hasattr(erro.value, "codigo")  # o contrato não tem E#### para isso
 
 
 @pytest.mark.parametrize("versao", [None, "", "9.99", "1.03"])
@@ -342,10 +336,61 @@ def test_construir_evento_rejeita_versao_ausente_ou_desconhecida(
         _evento(_pedido(versao=versao))
 
 
-def test_construir_evento_valida_o_leiaute_antes_de_mexer_no_id() -> None:
-    """Nem um Id coerente salva o 1.02: a recisão do leiaute é o primeiro passo."""
-    with pytest.raises(LeiauteEventoNaoSuportado):
-        _evento(_pedido(versao="1.02", identificador=f"PRE{_CHAVE}101101"))
+# ---------------------------------------------------------------- chave no leiaute 1.02
+def test_construir_evento_102_aceita_chave_alfanumerica() -> None:
+    xml = _evento(
+        _pedido(
+            versao="1.02",
+            chave=_CHAVE_102_POSICOES,
+            identificador=f"PRE{_CHAVE_102_POSICOES}101101",
+        )
+    )
+    assert _raiz(xml).get("versao") == "1.02"
+    assert _identificador(_inf_evento(xml)) == f"EVT{_CHAVE_102_POSICOES}101101001"
+
+
+def test_infEvento_id_102_segue_o_pattern_TSIdEvento() -> None:
+    xml = _evento(
+        _pedido(
+            versao="1.02",
+            chave=_CHAVE_102_POSICOES,
+            identificador=f"PRE{_CHAVE_102_POSICOES}101101",
+        )
+    )
+    assert re.fullmatch(
+        r"EVT[0-9]{9}[0-9A-Z]{14}[0-9]{22}[0-9A-Z]{4}[0-9]{10}",
+        _identificador(_inf_evento(xml)),
+    )
+
+
+def test_infPedReg_id_102_segue_o_pattern_TSIdPedRegEvt() -> None:
+    xml = _evento(
+        _pedido(
+            versao="1.02",
+            chave=_CHAVE_102_POSICOES,
+            identificador=f"PRE{_CHAVE_102_POSICOES}101101",
+        )
+    )
+    pedido = _bloco(_inf_evento(xml), "pedRegEvento", "infPedReg")
+    assert re.fullmatch(
+        r"PRE[0-9]{9}[0-9A-Z]{14}[0-9]{22}[0-9A-Z]{4}[0-9][0-9]{6}",
+        _identificador(pedido),
+    )
+
+
+def test_construir_evento_102_105102_aceita_chSubstituta_alfanumerica() -> None:
+    xml = _evento(
+        _pedido(
+            versao="1.02",
+            chave=_CHAVE_102_POSICOES,
+            codigo="105102",
+            especifico=_e105102(substituta=_CHAVE_102_POSICOES),
+        )
+    )
+    assert (
+        _valor(xml, "pedRegEvento", "infPedReg", "e105102", "chSubstituta")
+        == _CHAVE_102_POSICOES
+    )
 
 
 # --------------------------------------------------------------- concatenação dos Ids
@@ -485,6 +530,13 @@ def test_construir_evento_nao_confere_o_dv_da_chave_do_pedido(chave: str) -> Non
     assert _identificador(_inf_evento(xml)) == f"EVT{chave}101101001"
 
 
+def test_construir_evento_102_nao_confere_o_dv_da_chave_do_pedido() -> None:
+    """1.02 numérica: a forma casa e o DV trocado segue invisível ao builder (AD-2)."""
+    chave = _CHAVE[:-1] + "0"
+    xml = _evento(_pedido(versao="1.02", chave=chave))
+    assert _identificador(_inf_evento(xml)) == f"EVT{chave}101101001"
+
+
 # --------------------------------------------------------------------- chSubstituta
 @pytest.mark.parametrize("substituta", [_SUBSTITUTA[:49], "0" * 49 + "A", ""])
 def test_construir_evento_exige_chSubstituta_valida_no_105102(substituta: str) -> None:
@@ -600,11 +652,6 @@ def test_pedido_de_substituicao_usa_instante_e_verAplic_compartilhados() -> None
 @pytest.mark.parametrize("versao", ["1.00", "1.01"])
 def test_pedido_de_substituicao_herda_o_versao_da_dps(versao: str) -> None:
     assert _raiz(_pedido_autorado(_dps(versao=versao))).get("versao") == versao
-
-
-def test_pedido_de_substituicao_rejeita_dps_102_sem_rebaixar() -> None:
-    with pytest.raises(LeiauteEventoNaoSuportado):
-        _pedido_autorado(_dps(versao="1.02"))
 
 
 @pytest.mark.parametrize(
