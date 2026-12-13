@@ -94,7 +94,7 @@
     quickstart `uv`, gerador de certificados, fluxo emissão → consulta → evento → distribuição,
     tabela de erros e a seção "Apontando para a API real depois", fiéis ao comportamento.
 
-- [ ] **T07:** Verificação final do toolchain e sensores
+- [x] **T07:** Verificação final do toolchain e sensores
   - **Files:** nenhum em `src/` (verificação); registrar os ACs em `spec.md` e o progresso em
     `.harness/state/progress.md` conforme o playbook `next`
   - **Acceptance:** Executar e confirmar zero erros em `uv sync`, `uv run task check`,

@@ -98,21 +98,21 @@ necessárias.
   - Fluxo de dependências `api → core` inalterado; nenhuma alteração em `core/` além de testes.
 
 ## 4. Global Acceptance Criteria
-- [ ] Existe um teste de integração **explícito** que percorre `emissão → consulta → evento →
+- [x] Existe um teste de integração **explícito** que percorre `emissão → consulta → evento →
       distribuição ADN` em sequência (happy path) e passa, reusando as bancadas existentes.
-- [ ] A cobertura de `src/nfse_sandbox/core/` é **≥80%** e é **imposta** por gate
+- [x] A cobertura de `src/nfse_sandbox/core/` é **≥80%** e é **imposta** por gate
       (`--cov-fail-under=80` numa task `cov`); o comando roda verde no estado final.
 - [x] A auditoria confirma que cada código `E####` implementado é exercitado por pelo menos um
       teste, com evidência rastreável (tabela/parametrização); os códigos órfãos ganham teste.
-- [ ] Todos os exemplos commitados validam contra os XSDs oficiais tanto pelo validador interno
+- [x] Todos os exemplos commitados validam contra os XSDs oficiais tanto pelo validador interno
       (`uv run task examples`) quanto pelo cross-check independente `xmllint`, ambos verdes —
       o 1.01 via cópia temporária com o patch de `core/xsd.py` (`TSSerieDPS`), o 1.02 direto.
-- [ ] O smoke automatizado sobre socket real prova: mTLS com certificado → `201`
+- [x] O smoke automatizado sobre socket real prova: mTLS com certificado → `201`
       `tipoAmbiente=2`; sem certificado → `E1209` (Sefin) / `E2210` (ADN), sem falha de
       handshake; `--no-mtls` + payload de exemplo **assinado com a chave dos certificados
       gerados pelo próprio smoke** → `201`.
-- [ ] O `README.md` final remove o banner "em desenvolvimento" e documenta corretamente o aviso,
+- [x] O `README.md` final remove o banner "em desenvolvimento" e documenta corretamente o aviso,
       quickstart, certificados, fluxo completo, tabela de erros e a migração para a API real,
       fiel ao comportamento entregue.
-- [ ] `uv sync && uv run task check` e os sensores `pre-commit`/`pre-push` passam com zero erros.
-- [ ] All `pre-commit` and `pre-push` sensors pass with zero errors.
+- [x] `uv sync && uv run task check` e os sensores `pre-commit`/`pre-push` passam com zero erros.
+- [x] All `pre-commit` and `pre-push` sensors pass with zero errors.
