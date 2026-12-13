@@ -23,6 +23,8 @@
 - pytest 9 aborts collection when two test files share a basename in different directories; keep `--import-mode=importlib` in `addopts` for such layouts.
 - The import-boundary test compares the exact importer set (`_EXCLUSIVOS`): a new module importing FastAPI/pydantic/sqlite3/lxml/signxml/cryptography outside the table fails by design — update it only together with the architecture decision.
 - `ruff check` green ≠ `ruff format` clean (there is no format gate): format touched files and verify with `ruff format --check`; a repo-wide sweep belongs in its own `chore:` commit.
+- `execSync` leaks the child's stderr to the parent even inside `try/catch`: expected-failure shell probes in `cli.mjs` (e.g. `git rev-parse --show-toplevel` outside a repo) must pass `stdio: ['ignore','pipe','ignore']`, or handled cases print `fatal:` noise.
+- `node:test` temp fixtures (`mkdtempSync`) must register `t.after(() => fs.rmSync(dir, {recursive:true, force:true}))`: the pre-commit sensor runs them on every commit, so uncleaned dirs accumulate in `os.tmpdir()`.
 
 ## Library Integrations
 - signxml enveloped signing without importing `lxml`: parse with `XMLSignatureProcessor().get_root(xml)` (preserves the default namespace) and serialize via `elemento.getroottree().write(BytesIO)`; do not use the private `_tostring`.
