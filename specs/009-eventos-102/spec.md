@@ -102,33 +102,33 @@ regra ausente nas fontes oficiais.
     `ds:Signature` obrigatório no `evento`, opcional no `pedRegEvento`) permanecem válidos em 1.02.
 
 ## 4. Global Acceptance Criteria
-- [ ] `registrar_evento` aceita `pedRegEvento` `@versao="1.02"` (`101101`) e devolve `201` com
+- [x] `registrar_evento` aceita `pedRegEvento` `@versao="1.02"` (`101101`) e devolve `201` com
       `evento` 1.02 que **valida contra o pacote `xsd/1.02/`** (`evento`) — o pipeline completo
       (decode/XSD/regras/assinatura/DV/geração) cobre 1.02.
-- [ ] O gerador tem **dois caminhos reais**: um `pedRegEvento` 1.02 produz `evento` `@versao="1.02"`
+- [x] O gerador tem **dois caminhos reais**: um `pedRegEvento` 1.02 produz `evento` `@versao="1.02"`
       que só valida contra o pacote 1.02 (nunca contra 1.01), e um `pedRegEvento` 1.01/1.00 continua
       no caminho 1.01 — sem rebaixamento silencioso (teste de validação cruzada entre os dois pacotes).
-- [ ] O builder aceita a **forma** alfanumérica 1.02 (`chNFSe`, `chSubstituta`, `chSubstda`) via
+- [x] O builder aceita a **forma** alfanumérica 1.02 (`chNFSe`, `chSubstituta`, `chSubstda`) via
       `ids.Chave` e compõe os Ids `PRE`/`EVT` com ela (teste unitário com chave alfanumérica
       construída); o caminho 1.01 continua estritamente numérico (regressão, sem falso positivo).
       Uma `chNFSe` com letras que referencia NFS-e inexistente é rejeitada por `E1831` — não há
       aceitação forjada (o simulador só gera NFS-e 1.02 numéricas, AD-3).
-- [ ] Os Ids `PRE`/`EVT` 1.02 seguem a composição do Anexo II e os patterns alfanuméricos de
+- [x] Os Ids `PRE`/`EVT` 1.02 seguem a composição do Anexo II e os patterns alfanuméricos de
       `TSIdPedRegEvt`/`TSIdEvento` 1.02; `infPedReg/@Id` divergente da concatenação levanta
       `IdPedidoDivergente` (sem `E####` forjado).
-- [ ] DV módulo 11 é válido para chaves 1.02 **somente numéricas** (o caminho feliz real, já que
+- [x] DV módulo 11 é válido para chaves 1.02 **somente numéricas** (o caminho feliz real, já que
       AD-3 só gera NFS-e numéricas); para chave 1.02 **com letras**, o simulador **não forja DV** —
       a decisão (lacuna registrada `dv_verificado=False` ou rejeição descritiva sem `E####`) fica
       documentada em `docs/` e há teste que garante o invariante (nunca apresentar o mapeamento como
       regra oficial). `chSubstda` numérica com DV inválido é rejeitada como `E0042`.
-- [ ] `105102` 1.02 via `pedRegEvento` assinado explícito funciona (`chSubstituta` alfanumérica);
+- [x] `105102` 1.02 via `pedRegEvento` assinado explícito funciona (`chSubstituta` alfanumérica);
       `construir_pedido_substituicao` roteia o leiaute pela DPS (1.02 incluso) — o wiring do autor
       automático permanece fora de escopo.
-- [ ] As regras de recepção (E1209/E1225/E1226/E1228/E1229/E1235) e de negócio
+- [x] As regras de recepção (E1209/E1225/E1226/E1228/E1229/E1235) e de negócio
       (E0812/E1831/E0822/E0823/E0714/E0717) seguem valendo para evento 1.02, sem falsos negativos
       para alfanumérico nem falsos positivos para 1.01; `tpAmb=2`/`ambGer=2` travados.
-- [ ] A persistência, `consultar_evento` e a distribuição ADN devolvem o `evento` 1.02 com a versão
+- [x] A persistência, `consultar_evento` e a distribuição ADN devolvem o `evento` 1.02 com a versão
       preservada; o estado sobrevive a reinício do processo.
-- [ ] Testes unitários e de integração cobrem evento 1.02 (chave numérica e alfanumérica, 101101 e
+- [x] Testes unitários e de integração cobrem evento 1.02 (chave numérica e alfanumérica, 101101 e
       105102) e regressão 1.00/1.01; 1.02 tratado como 1.01 é reprovado.
-- [ ] All `pre-commit` and `pre-push` sensors pass with zero errors.
+- [x] All `pre-commit` and `pre-push` sensors pass with zero errors.

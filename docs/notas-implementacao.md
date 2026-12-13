@@ -341,6 +341,16 @@ apenas **5**:
 Os 11 eventos do choice que **não** estão na enumeração não serão gerados pelo
 simulador (erro "não suportado"). A lista completa está em `tiposEventos`:130–207.
 
+**No leiaute 1.02 (feature 009).** O gerador de eventos ganhou um **segundo caminho**,
+selecionado pelo `@versao` do documento de entrada — sempre entrada explícita, nunca inferida da
+forma da chave: `1.00`/`1.01` validam no pacote 1.01 e `1.02` no pacote 1.02. `101101` e `105102`
+são gerados nos dois leiautes e a **composição dos Ids não muda**: `PRE` + 50 posições da chave +
+código (6) e `EVT` + as 56 posições + `nSeqEvento` (3). A versão só escolhe o XSD de validação e a
+forma de chave aceita (ver §5.6); a concatenação repetida continua sendo a regra `E1802`. A chave
+1.02 **com letras** é aceita por forma (`ids.Chave.cabe_no_leiaute`) com `dv_verificado=False`;
+referência inexistente → **`E1831`**, sem escrita — a forma não é tratada como prova de existência.
+Os outros 14 eventos do `choice` seguem fora de escopo, como acima.
+
 ### 5.4 Mudança 1.00 → 1.01
 
 `e907202` existia em `tiposSimples_v1.00.xsd`:1524 e foi **removido** em 1.01.
@@ -359,6 +369,14 @@ Nenhum material oficial explica a remoção.
 O manual `...-out2025.pdf`, p. 4, descreve: o evento de "Cancelamento de NFS-e por
 Substituição" é emitido contra a NFS-e original e vinculado à NFS-e substituta —
 informação relevante para `core/eventos.py` quando for implementar o ciclo de vida.
+
+**No 1.02 (feature 009).** A `chSubstda` segue a decisão AD-3 do baseline: forma 1.02 **com
+letras** é aceita com `dv_verificado=False` (DV não forjado); numérica com DV inválido →
+**`E0042`**. O leiaute da substituta precisa ser o mesmo `@versao` da DPS — DPS 1.02 com
+substituinte 1.01 (ou o inverso) é inapta, recusada sem forjar `E####`. As fontes só nomeiam a
+"representação numérica", sem pesos nem mapeamento (`LEIAUTE DPS_NFS-e 1.02`!I5;
+`tiposSimples_v1.02.xsd`:37–40), então o simulador aceita a forma e omite o DV, nunca calcula um
+valor que "parece válido".
 
 ## 6. Regras acessórias e lacuna do baseline 1.02
 

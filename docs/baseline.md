@@ -147,6 +147,15 @@ Consequência explícita exigida pela spec: **`core/ids.py` precisa aceitar dois
   ciclo: o simulador **rejeita a emissão** (`LacunaMapeamentoAlfanumerico` → 400 sem `E####`,
   detalhe no `complemento`) em vez de inventar um DV que "parece válido". Não é regra oficial —
   é decisão de implementação.
+- **AD-3 no fluxo de evento (009).** A mesma regra vale para eventos: a chave 1.02 **com letras**
+  é aceita por **forma** (`ids.Chave.cabe_no_leiaute`, que reusa a regex do value object e nunca
+  calcula nem confere DV) e segue com `dv_verificado=False`; se a NFS-e referenciada não existir,
+  o registro é recusado com **`E1831`** — a forma bem-formada nunca é aceitação forjada. Em
+  `chSubstda`, a forma 1.02 com letras é aceita com o DV **não forjado** (mesma lacuna), enquanto
+  a numérica com DV inválido → **`E0042`**. O mapeamento alfanumérico→numérico continua **não
+  implementado e não é apresentado como regra oficial**: o simulador aceita a forma e omite o DV
+  em vez de inventar um valor calculado (coerente com a rejeição da emissão acima). Fontes que só
+  nomeiam a "representação numérica": `LEIAUTE DPS_NFS-e 1.02`!I5; `tiposSimples_v1.02.xsd`:37–40.
 - **AD-4 — amplitude dos grupos RTC/IBS-CBS.** `finNFSe`, `indDest`/`dest`, o grupo `IBSCBS`
   **declarado** da DPS, `vAjusteBC` e `nDUIMP`/`nDUE` são **preservados via DPS embutida**
   (vivem dentro de `infDPS`, que o builder embute verbatim com a assinatura do cliente). Já o
