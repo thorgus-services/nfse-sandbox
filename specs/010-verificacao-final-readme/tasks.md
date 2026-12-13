@@ -43,7 +43,7 @@
     (E1209/E2210). Onde a auditoria revelar código implementado sem teste que dispara o raiser,
     adicionar um teste mínimo **sem mudar comportamento**. Verde em `uv run pytest tests/unit -q`.
 
-- [ ] **T04:** Smoke mTLS / `--no-mtls` sobre socket real (uvicorn + TLS)
+- [x] **T04:** Smoke mTLS / `--no-mtls` sobre socket real (uvicorn + TLS)
   - **Files:** `scripts/smoke_socket.py` (novo), `tests/integration/scripts/test_smoke_socket.py` (novo)
   - **Acceptance:** `scripts/smoke_socket.py` sobe o uvicorn como subprocesso usando certificados
     reais gerados via `certs/generate.py` num diretório temporário e o protocolo
