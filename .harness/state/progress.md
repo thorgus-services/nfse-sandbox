@@ -1,7 +1,8 @@
 # Current State — Feature 008: Geradores de certificados e exemplos (fase 5)
 - **Active Feature:** `specs/008-geradores`
 - **SDD Phase:** implementation
-- **Progress:** `6/6 tasks completed` — implementação concluída
+- **Progress:** `6/6 tasks completed` — implementação concluída; README raiz reconciliado com
+  o AD-8 (o `105102` é pedido por `pedRegEvento`, não gerado por `subst`)
 - **Last Commit:** T06 — `tests/integration/examples/test_exemplos_commitados.py` valida o
   corpus commitado (XSD por `@versao`, cruzada reprovada nos dois sentidos, Ids via
   `core.ids`, requests == XML) + sensor `examples` no taskipy e no pre-push + `/var/`
@@ -13,8 +14,8 @@
   eventos `201` (105102 sobre a #1, 101101 sobre a #2).
 
 ## Immediate Next Step
-- Implementação completa: push da branch e Pull Request contra `main` contraído no playbook
-  `next`; rodar `retro` após o merge.
+- Revisão pré-PR concluída: README raiz corrigido (105102 pedido, não automático — AD-8).
+  Push da branch e Pull Request contra `main`; rodar `retro` após o merge.
 
 ## Critical Context (Do Not Forget)
 - **T06 entregue:** 40 testes rápidos (0.07 s) — árvore exata das 4 subpastas + README;
