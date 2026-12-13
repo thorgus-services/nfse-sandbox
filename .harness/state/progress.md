@@ -9,4 +9,4 @@
 - Run `spec <feature description>` to initialize a new feature cycle.
 
 ## Critical Context (Do Not Forget)
-- None recorded.
+- Entrega finalizada: `PLANO.md` (plano local) removido e sua entrada no `.gitignore` apagada — o plano se dissolveu em `specs/`.
