@@ -8,8 +8,10 @@ import { fileURLToPath } from 'node:url';
 
 const CLI = fileURLToPath(new URL('../cli.mjs', import.meta.url));
 
-function fixture() {
-  return fs.mkdtempSync(path.join(os.tmpdir(), 'sdd-telemetry-'));
+function fixture(t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sdd-telemetry-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  return dir;
 }
 
 function writeState(dir, state) {
@@ -29,8 +31,8 @@ function run(dir, ...args) {
 
 const TASKS_MIXED = '- [x] **T01:** done\n- [ ] **T02:** pending\n- [ ] **T03:** later\n';
 
-test('implementation phase maps to execution with first pending task and milestone', () => {
-  const dir = fixture();
+test('implementation phase maps to execution with first pending task and milestone', (t) => {
+  const dir = fixture(t);
   writeState(dir, {
     activeFeatureDir: 'specs/009-demo',
     phase: 'implementation',
@@ -45,25 +47,26 @@ test('implementation phase maps to execution with first pending task and milesto
   );
 });
 
-test('idle state produces ad-hoc defaults', () => {
-  const dir = fixture();
+test('idle state produces ad-hoc defaults', (t) => {
+  const dir = fixture(t);
   const res = run(dir, '--format=env');
   assert.equal(res.status, 0);
+  assert.equal(res.stderr, '');
   assert.equal(
     res.stdout.trim(),
     'OTEL_RESOURCE_ATTRIBUTES=sdd.repo=none,sdd.milestone=standalone,sdd.feature=none,sdd.phase=ad-hoc,sdd.task=none'
   );
 });
 
-test('milestone defaults to standalone when absent', () => {
-  const dir = fixture();
+test('milestone defaults to standalone when absent', (t) => {
+  const dir = fixture(t);
   writeState(dir, { activeFeatureDir: 'specs/009-demo', phase: 'implementation' });
   writeTasks(dir, 'specs/009-demo', TASKS_MIXED);
   const res = run(dir, '--format=env');
   assert.match(res.stdout, /sdd\.milestone=standalone,/);
 });
 
-test('phase mapping covers all harness phases and unknown falls back to ad-hoc', () => {
+test('phase mapping covers all harness phases and unknown falls back to ad-hoc', (t) => {
   const expected = {
     specify: 'spec',
     design: 'design',
@@ -74,15 +77,15 @@ test('phase mapping covers all harness phases and unknown falls back to ad-hoc',
     bogus: 'ad-hoc',
   };
   for (const [phase, mapped] of Object.entries(expected)) {
-    const dir = fixture();
+    const dir = fixture(t);
     writeState(dir, { activeFeatureDir: null, phase });
     const res = run(dir, '--format=env');
     assert.match(res.stdout, new RegExp(`sdd\\.phase=${mapped}(,|$)`), `phase ${phase}`);
   }
 });
 
-test('overrides take precedence (pr-review scenario)', () => {
-  const dir = fixture();
+test('overrides take precedence (pr-review scenario)', (t) => {
+  const dir = fixture(t);
   const res = run(dir, '--format=env', '--phase=pr-review', '--task=pr-142');
   assert.equal(
     res.stdout.trim(),
@@ -90,16 +93,16 @@ test('overrides take precedence (pr-review scenario)', () => {
   );
 });
 
-test('all tasks complete yields task none', () => {
-  const dir = fixture();
+test('all tasks complete yields task none', (t) => {
+  const dir = fixture(t);
   writeState(dir, { activeFeatureDir: 'specs/009-demo', phase: 'implementation' });
   writeTasks(dir, 'specs/009-demo', '- [x] **T01:** done\n');
   const res = run(dir, '--format=env');
   assert.match(res.stdout.trim(), /sdd\.task=none$/);
 });
 
-test('write preserves unrelated keys and replaces the attributes line', () => {
-  const dir = fixture();
+test('write preserves unrelated keys and replaces the attributes line', (t) => {
+  const dir = fixture(t);
   writeState(dir, { activeFeatureDir: 'specs/009-demo', phase: 'implementation' });
   writeTasks(dir, 'specs/009-demo', TASKS_MIXED);
   const envPath = path.join(dir, '.qwen', '.env');
@@ -115,28 +118,28 @@ test('write preserves unrelated keys and replaces the attributes line', () => {
   assert.match(attrLines[0], /sdd\.task=T02/);
 });
 
-test('--format=env does not create the env file', () => {
-  const dir = fixture();
+test('--format=env does not create the env file', (t) => {
+  const dir = fixture(t);
   run(dir, '--format=env');
   assert.equal(fs.existsSync(path.join(dir, '.qwen', '.env')), false);
 });
 
-test('repo name comes from git toplevel basename', () => {
-  const dir = fixture();
+test('repo name comes from git toplevel basename', (t) => {
+  const dir = fixture(t);
   const init = spawnSync('git', ['init', '-q'], { cwd: dir, encoding: 'utf8' });
   assert.equal(init.status, 0);
   const res = run(dir, '--format=env');
   assert.match(res.stdout, new RegExp(`sdd\\.repo=${path.basename(dir)},`));
 });
 
-test('special characters in values are percent-encoded', () => {
-  const dir = fixture();
+test('special characters in values are percent-encoded', (t) => {
+  const dir = fixture(t);
   const res = run(dir, '--format=env', '--feature=a,b=c%d');
   assert.match(res.stdout, /sdd\.feature=a%2Cb%3Dc%25d/);
 });
 
-test('status regenerates the env file pointing at the pending task', () => {
-  const dir = fixture();
+test('status regenerates the env file pointing at the pending task', (t) => {
+  const dir = fixture(t);
   writeState(dir, { activeFeatureDir: 'specs/009-demo', phase: 'implementation' });
   writeTasks(dir, 'specs/009-demo', TASKS_MIXED);
   const res = spawnSync(process.execPath, [CLI, 'status'], { cwd: dir, encoding: 'utf8' });
