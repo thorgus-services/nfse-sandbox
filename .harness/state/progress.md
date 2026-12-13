@@ -1,12 +1,23 @@
-# Current State: No Active Feature
-- **Active Feature:** None
-- **SDD Phase:** Idle (awaiting `spec <idea>`)
-- **Progress:** 0/0 tasks completed
-- **Last Commit:** -
+# Current State: 009-eventos-102
+- **Active Feature:** specs/009-eventos-102
+- **SDD Phase:** specify (spec.md created, awaiting human review)
+- **Progress:** 0/0 tasks completed (tasks.md not yet generated)
+- **Last Commit:** 947994c chore(harness): complete retro for 008-geradores and update lessons
 - **Sensor Status:** Clean
 
 ## Immediate Next Step
-- Run `spec <feature description>` to initialize a new feature cycle.
+- Human review of `specs/009-eventos-102/spec.md`; then `design` (architectural modeling) or `plan`
+  (break the spec directly into `tasks.md`).
 
 ## Critical Context (Do Not Forget)
-- None recorded.
+- The gap is the **generation path** in `core/eventos.py` (`_VERSOES_DE_EVENTO={1.00,1.01}`,
+  numeric-only `_cabe_em_TSChaveNFSe`, `InfosSubstituicao` rejects non-1.01). XSD reception
+  (`core/xsd.py`) and business rules (`core/rules.py`) already route `1.02`; `core/ids.py` already
+  accepts alphanumeric 1.02 chaves with the documented DV gap (`dv_verificado=False`).
+- 1.02 event Id patterns are alphanumeric-capable: `TSIdPedRegEvt`
+  `PRE[0-9]{9}[0-9A-Z]{14}[0-9]{22}[0-9A-Z]{4}[0-9][0-9]{6}`, `TSIdEvento`
+  `EVT[0-9]{9}[0-9A-Z]{14}[0-9]{22}[0-9A-Z]{4}[0-9]{10}` (composition unchanged: PRE=chave50+código6,
+  EVT=chave50+código6+nSeq3).
+- Auto-`105102` author wiring (`autor_evento_fiscal`/`Settings`/`app.py`) is OUT of scope (own cycle,
+  retro-008 lesson); exercise `105102` via explicit signed `pedRegEvento`.
+- Never forge the alphanumeric DV mapping as an official rule (AD-3); never downgrade 1.02 to 1.01.
