@@ -51,3 +51,7 @@
 - A layout that is validated but not generated (1.02) must be rejected explicitly with a descriptive 400 and no forged code, and contract descriptions must state the generated layout (1.01).
 - In the mounted app a `subst` DPS does **not** auto-generate the `105102` cancellation-by-substitution event: `EmitirNfse._conferir_substituicao` returns `None` unless `Operacao.autor_evento_fiscal` is set, and the composition root (`app.py::_operacao`) never passes it (`Settings` has no field). Exercise `105102` by sending a signed `pedRegEvento`; wiring the author is its own cycle — never patch core in a generator/script task.
 - An alphanumeric 1.02 key regex also matches the numeric 1.01 form, so route-key parsing must test the numeric/strict (1.01) branch first — regex overlap does not disambiguate, and branch order is what preserves original 1.01 semantics.
+
+## Documentation
+- The served operation surface includes explicit non-GET/POST methods (`HEAD /SefinNacional/dps/{id}` via `@router.head`, declared in the official Sefin swagger): count from the OpenAPI/route table, not a hand-written POST/GET list, or you undercount (13 → 14).
+- Signed request fixtures replay on a fresh instance: the simulator verifies the XML signature against the signer's certificate embedded in `ds:X509Certificate` (no chain/validity check), so the generator's ephemeral key is irrelevant. Document them as replayable, not as non-replayable snapshots.
