@@ -82,7 +82,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from types import MappingProxyType
 from typing import Final
 
-from nfse_sandbox.core.ids import IdDps, Leiaute
+from nfse_sandbox.core.ids import LEIAUTE_POR_VERSAO, IdDps, Leiaute
 
 # --------------------------------------------------------------- literais do leiaute (XSD)
 _AMBIENTE_HOMOLOGACAO: Final = "2"
@@ -137,10 +137,6 @@ _CONSULTA_CNPJ_BASE: Final = "CnpjBase"
 
 _CEM: Final = Decimal(100)
 _CENTAVO: Final = Decimal("0.01")
-
-_LEIAUTE_POR_VERSAO: Final[Mapping[str, Leiaute]] = MappingProxyType(
-    {"1.00": Leiaute.V1_01, "1.01": Leiaute.V1_01, "1.02": Leiaute.V1_02}
-)
 
 
 # ------------------------------------------------------------------- exceções sem código
@@ -680,7 +676,7 @@ def _raiz_do_documento(xml: str) -> ElementTree.Element:
 
 
 def _leiaute_da_versao(versao: str) -> Leiaute:
-    leiaute = _LEIAUTE_POR_VERSAO.get(versao)
+    leiaute = LEIAUTE_POR_VERSAO.get(versao)
     if leiaute is None:
         raise DocumentoInconsistente(f"@versao {versao!r} sem leiaute conhecido")
     return leiaute

@@ -42,7 +42,7 @@ Decisões de simulação (onde a norma não fixa, o código decide e registra on
   descritiva — nunca se forja um código.
 - **O ``@versao`` tem uma única fonte: o documento de entrada.** O ``evento`` herda o literal do
   ``pedRegEvento`` (``1.00``, ``1.01``, ``1.02``) e :func:`construir_pedido_substituicao` herda o
-  da DPS; ``_LEIAUTE_POR_VERSAO`` traduz o literal no leiaute da chave (``1.00``/``1.01`` →
+  da DPS; ``LEIAUTE_POR_VERSAO`` traduz o literal no leiaute da chave (``1.00``/``1.01`` →
   ``V1_01``, ``1.02`` → ``V1_02``) e versão ausente/desconhecida levanta
   :class:`LeiauteEventoNaoSuportado` **sem rebaixar** (design 009, AD-1).
 - **O ``pedRegEvento`` é embutido como recebido.** ``xml.etree`` regravaria prefixos e ordem de
@@ -78,17 +78,13 @@ import re
 import xml.etree.ElementTree as ElementTree
 from dataclasses import dataclass
 from datetime import datetime
-from types import MappingProxyType
-from typing import Final, Mapping
+from typing import Final
 from xml.sax.saxutils import escape
 
-from nfse_sandbox.core.ids import Chave, Leiaute
+from nfse_sandbox.core.ids import LEIAUTE_POR_VERSAO, Chave, Leiaute
 
 _NAMESPACE: Final = "http://www.sped.fazenda.gov.br/nfse"
 _VERSOES_DE_EVENTO: Final = frozenset({"1.00", "1.01", "1.02"})
-_LEIAUTE_POR_VERSAO: Final[Mapping[str, Leiaute]] = MappingProxyType(
-    {"1.00": Leiaute.V1_01, "1.01": Leiaute.V1_01, "1.02": Leiaute.V1_02}
-)
 _AMBIENTE_SEFIN: Final = "2"
 _AMBIENTES_GERADORES: Final = frozenset({"1", "2", "3"})
 _LITERAL_ID_EVENTO: Final = "EVT"
@@ -265,7 +261,7 @@ def construir_evento(pedido_xml: str, infos: InfosEvento) -> str:
     """
     raiz = _raiz_do_pedido(pedido_xml)
     versao = _versao_de_evento(raiz)
-    leiaute = _LEIAUTE_POR_VERSAO[versao]
+    leiaute = LEIAUTE_POR_VERSAO[versao]
     inf = _filho_obrigatorio(raiz, "infPedReg")
     codigo = _codigo_do_evento(inf)
     chave = _conferir_evento(inf, codigo, leiaute)
@@ -294,7 +290,7 @@ def construir_pedido_substituicao(dps_xml: str, infos: InfosSubstituicao) -> str
     """
     raiz = _raiz_da_dps(dps_xml)
     versao = _versao_de_evento(raiz)
-    leiaute = _LEIAUTE_POR_VERSAO[versao]
+    leiaute = LEIAUTE_POR_VERSAO[versao]
     if infos.chave_substituta.leiaute is not leiaute:
         raise DpsInaptaParaSubstituicao(
             f"chave substituta de leiaute {infos.chave_substituta.leiaute.value}"

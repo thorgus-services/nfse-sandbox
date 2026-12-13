@@ -39,6 +39,7 @@ from typing import Final
 
 from nfse_sandbox.core.eventos import InfosEvento, InfosSubstituicao
 from nfse_sandbox.core.ids import (
+    LEIAUTE_POR_VERSAO,
     Chave,
     IdDps,
     LacunaDvNaoDocumentada,
@@ -133,9 +134,6 @@ _MASCARA_ANO_MES: Final = "%y%m"
 # Único leiaute gerado pelo simulador: 1.02 é validado e não emitido (design §1.9); 1.00 é
 # validado pelo pacote 1.01, então o ``@versao`` literal continua indo na coluna ``versao``.
 _LEIAUTE_DE_ORIGEM: Final = Leiaute.V1_01
-_LEIAUTE_POR_VERSAO: Final[Mapping[str, Leiaute]] = MappingProxyType(
-    {"1.00": _LEIAUTE_DE_ORIGEM, "1.01": _LEIAUTE_DE_ORIGEM, "1.02": Leiaute.V1_02}
-)
 # ``TipoDocumentoRequisicao`` (Contrato:1097) e ``TipoEvento`` (Contrato:1106) dos documentos que
 # o simulador gera — os únicos ``choice`` que ``core/eventos.py`` constrói (T07).
 _TIPO_DOCUMENTO_NFSE: Final = "NFSE"
@@ -363,7 +361,7 @@ class Operacao:
         if versao is None:
             return _LEIAUTE_DE_ORIGEM
         try:
-            return _LEIAUTE_POR_VERSAO[versao]
+            return LEIAUTE_POR_VERSAO[versao]
         except KeyError:
             raise RegistroInvalido("versao", f"desconhecida: {versao!r}") from None
 
