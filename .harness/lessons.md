@@ -26,6 +26,7 @@
 - `ruff check` green ≠ `ruff format` clean (there is no format gate): format touched files and verify with `ruff format --check`; a repo-wide sweep belongs in its own `chore:` commit.
 - `execSync` leaks the child's stderr to the parent even inside `try/catch`: expected-failure shell probes in `cli.mjs` (e.g. `git rev-parse --show-toplevel` outside a repo) must pass `stdio: ['ignore','pipe','ignore']`, or handled cases print `fatal:` noise.
 - `node:test` temp fixtures (`mkdtempSync`) must register `t.after(() => fs.rmSync(dir, {recursive:true, force:true}))`: the pre-commit sensor runs them on every commit, so uncleaned dirs accumulate in `os.tmpdir()`.
+- Cross-layout XSD rejection tests (1.01 × 1.02) must compile via the `core.xsd` resolver and assert on the `attribute 'versao'` message: a raw XSD 1.01 compile already fails on `serie` due to the `TSSerieDPS` literal-anchor defect, unrelated to version.
 
 ## Library Integrations
 - signxml enveloped signing without importing `lxml`: parse with `XMLSignatureProcessor().get_root(xml)` (preserves the default namespace) and serialize via `elemento.getroottree().write(BytesIO)`; do not use the private `_tostring`.
@@ -46,3 +47,4 @@
 - The OpenAPI `E####` catalogue covers only some operations: statuses the contract declares without a code must use `MotivoSemCodigo` with the official text — never forge an `E####`.
 - Identity strategies that infer the actor from the payload need a fallback for bodyless routes (e.g. the configured emitter in `--no-mtls`), or GET/HEAD always answers 401/403.
 - A layout that is validated but not generated (1.02) must be rejected explicitly with a descriptive 400 and no forged code, and contract descriptions must state the generated layout (1.01).
+- In the mounted app a `subst` DPS does **not** auto-generate the `105102` cancellation-by-substitution event: `EmitirNfse._conferir_substituicao` returns `None` unless `Operacao.autor_evento_fiscal` is set, and the composition root (`app.py::_operacao`) never passes it (`Settings` has no field). Exercise `105102` by sending a signed `pedRegEvento`; wiring the author is its own cycle — never patch core in a generator/script task.
