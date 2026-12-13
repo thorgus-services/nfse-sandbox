@@ -28,6 +28,8 @@
 - Fase 7 do plano: verificação + documentação, **sem funcionalidade nova** — nada em `src/`.
 - T06 (2026-12-13): `README.md` final, sem banner; certificado por família de rota, replay
   condicionado, `scripts/xmllint_check.sh`, eventos 1.00/1.01/1.02 com corpus 1.01.
+- T06 (correção pós-auditoria PR #21): contagem de operações corrigida de 13 para 14
+  (2 POST + 11 GET + 1 HEAD — o `HEAD /SefinNacional/dps/{id}` estava omitido).
 - T05: `scripts/xmllint_check.sh` valida 15 arquivos; patch `TSSerieDPS` em cópia temporária,
   `docs/official/` nunca reescrito.
 - T04: `scripts/smoke_socket.py` (uvicorn em subprocesso `spawn`) — mTLS 201, sem certificado
