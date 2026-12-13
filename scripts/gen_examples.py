@@ -1,4 +1,4 @@
-"""Regenera o corpus de exemplos commitado em ``examples/`` (DPS, NFS-e, requests).
+"""Regenera o corpus de exemplos commitado em ``examples/`` (DPS, NFS-e, eventos, requests).
 
 Adapter de borda (AD-1): compõe a stack existente — certificados de teste via
 ``certs/generate.py``, simulador em processo via ``create_app`` + ``TestClient`` (AD-2, sem
@@ -8,8 +8,12 @@ do repositório é lido ou escrito.
 
 A sequência de emissão é fixa (AD-3: emitente único ``11222333000181``, município ``3550308``,
 ``nDPS`` distintos) e as datas são fixas no passado (AD-5), o que torna os ``requests/*.json``
-replayáveis numa instância nova. Qualquer resposta fora do esperado aborta com o corpo no
-stderr e exit 1 — sem retry e sem fallback.
+replayáveis numa instância nova. Os dois eventos do corpus — o ``105102`` da substituição e o
+``101101`` do cancelamento — são **pedidos** por ``pedRegEvento`` assinado: a emissão de uma DPS
+com ``subst`` não gera o ``105102`` sozinha porque ``EmitirNfse._conferir_substituicao`` só liga
+esse fluxo quando ``Operacao.autor_evento_fiscal`` está configurado, e o composition root não o
+configura (``config.Settings`` não tem o campo). Qualquer resposta fora do esperado aborta com o
+corpo no stderr e exit 1 — sem retry e sem fallback.
 
 Uso: ``uv run scripts/gen_examples.py`` (ou ``--out <dir>`` para um diretório alternativo).
 """
@@ -22,7 +26,7 @@ import sys
 import tempfile
 from collections.abc import Callable, Generator, Mapping
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Final
@@ -69,6 +73,25 @@ _PORTA: Final = 8000
 _VALIDO_DE: Final = datetime(2020, 1, 1, tzinfo=timezone.utc)
 _VALIDO_ATE: Final = datetime(2100, 1, 1, tzinfo=timezone.utc)
 
+# Eventos do corpus (design §3): os dois são pedidos por pedRegEvento assinado pelo emitente.
+_CODIGO_SUBSTITUICAO: Final = "105102"
+_CODIGO_CANCELAMENTO: Final = "101101"
+_X_DESC_SUBSTITUICAO: Final = "Cancelamento de NFS-e por Substituição"
+_X_DESC_CANCELAMENTO: Final = "Cancelamento de NFS-e"
+_MOTIVO_SUBSTITUICAO: Final = "99"
+_X_MOTIVO_SUBSTITUICAO: Final = "Substituicao sintetica de exemplo"
+_MOTIVO_CANCELAMENTO: Final = "1"
+_X_MOTIVO_CANCELAMENTO: Final = "Erro na emissao da NFS-e de teste"
+_DHEVENTO_PEDIDO: Final = "2026-12-02T09:00:00-03:00"
+_LITERAL_ID_PEDIDO: Final = "PRE"
+_CAMPO_DO_EVENTO: Final = "eventoXmlGZipB64"
+_CAMPO_DO_PEDIDO: Final = "pedidoRegistroEventoXmlGZipB64"
+
+# O autor do pedido de evento é localizado em ``infPedReg``, não no ``prest`` da DPS.
+_CONFIG_DSIG_PEDIDO: Final = replace(
+    CONFIG_DSIG_DPS, caminho_emitente=("infPedReg", "CNPJAutor")
+)
+
 
 class FalhaDeGeracao(RuntimeError):
     """A bancada respondeu fora do contrato — o corpus parcial não deve ser usado."""
@@ -83,11 +106,23 @@ class _Conteudo:
     op_simp_nac: str = "1"
     aliquota: str | None = _ALIQUOTA
     tomador_cpf: str | None = None
+    substituida: str | None = None
 
 
 def _id_dps(numero: int) -> str:
     """``DPS`` + Cód.Mun.Emi.(7) + Tp.Inscr.(1) + inscrição(14) + série(5) + nDPS(15)."""
     return f"DPS{_MUNICIPIO}{_TIPO_INSCRICAO_CNPJ}{_CNPJ}{_SERIE:05d}{numero:015d}"
+
+
+def _subst(substituida: str | None) -> str:
+    """``infDPS/subst`` (depois de ``cLocEmi``, antes de ``prest``); o ``105102`` copia o motivo."""
+    if substituida is None:
+        return ""
+    return (
+        f"<subst><chSubstda>{substituida}</chSubstda>"
+        f"<cMotivo>{_MOTIVO_SUBSTITUICAO}</cMotivo>"
+        f"<xMotivo>{_X_MOTIVO_SUBSTITUICAO}</xMotivo></subst>"
+    )
 
 
 def _tomador(cpf: str | None) -> str:
@@ -118,6 +153,7 @@ def _dps(conteudo: _Conteudo) -> str:
         f"<dCompet>{_DCOMPETENCIA}</dCompet>"
         "<tpEmit>1</tpEmit>"
         f"<cLocEmi>{_MUNICIPIO}</cLocEmi>"
+        f"{_subst(conteudo.substituida)}"
         f"<prest><CNPJ>{_CNPJ}</CNPJ><regTrib>"
         f"<opSimpNac>{conteudo.op_simp_nac}</opSimpNac><regEspTrib>0</regEspTrib>"
         "</regTrib></prest>"
@@ -144,6 +180,49 @@ def _mei_simples(_emitidas: Mapping[str, str]) -> str:
 def _tomador_cpf(_emitidas: Mapping[str, str]) -> str:
     """#3 — mesmo regime, com o tomador identificado pelo e-CPF fictício."""
     return _dps(_Conteudo(300, tomador_cpf=_CPF_TOMADOR))
+
+
+def _substituicao(emitidas: Mapping[str, str]) -> str:
+    """#4 — substitui a #1: ``E0042`` só passa porque a nota substituída já foi distribuída."""
+    return _dps(_Conteudo(400, substituida=emitidas["regime-normal"]))
+
+
+def _pedido(codigo: str, chave: str, grupo: str) -> str:
+    """``pedRegEvento`` 1.01: ``infPedReg/@Id`` = ``PRE`` + chave(50) + código(6) (Anexo II)."""
+    return (
+        f'<pedRegEvento xmlns="{_NAMESPACE}" versao="{_VERSAO_DPS}">'
+        f'<infPedReg Id="{_LITERAL_ID_PEDIDO}{chave}{codigo}">'
+        "<tpAmb>2</tpAmb>"
+        f"<verAplic>{_VER_APLIC_DPS}</verAplic>"
+        f"<dhEvento>{_DHEVENTO_PEDIDO}</dhEvento>"
+        f"<CNPJAutor>{_CNPJ}</CNPJAutor>"
+        f"<chNFSe>{chave}</chNFSe>"
+        f"<e{codigo}>{grupo}</e{codigo}>"
+        "</infPedReg></pedRegEvento>"
+    )
+
+
+def _pedido_substituicao(emitidas: Mapping[str, str]) -> tuple[str, str]:
+    """``105102`` contra a #1, vinculado à #4 — os mesmos ``cMotivo``/``xMotivo`` da DPS."""
+    substituida = emitidas["regime-normal"]
+    grupo = (
+        f"<xDesc>{_X_DESC_SUBSTITUICAO}</xDesc>"
+        f"<cMotivo>{_MOTIVO_SUBSTITUICAO}</cMotivo>"
+        f"<xMotivo>{_X_MOTIVO_SUBSTITUICAO}</xMotivo>"
+        f"<chSubstituta>{emitidas['substituicao']}</chSubstituta>"
+    )
+    return substituida, _pedido(_CODIGO_SUBSTITUICAO, substituida, grupo)
+
+
+def _pedido_de_cancelamento(emitidas: Mapping[str, str]) -> tuple[str, str]:
+    """``101101`` sobre a #2 — a #1 já tem o cancelamento pelo ``105102`` da substituição."""
+    cancelada = emitidas["mei-simples"]
+    grupo = (
+        f"<xDesc>{_X_DESC_CANCELAMENTO}</xDesc>"
+        f"<cMotivo>{_MOTIVO_CANCELAMENTO}</cMotivo>"
+        f"<xMotivo>{_X_MOTIVO_CANCELAMENTO}</xMotivo>"
+    )
+    return cancelada, _pedido(_CODIGO_CANCELAMENTO, cancelada, grupo)
 
 
 # ------------------------------------------------------------------------------- emissões
@@ -184,6 +263,47 @@ _EMISSOES: Final = (
         "emissao-tomador-cpf.json",
         _tomador_cpf,
     ),
+    _Emissao(
+        "substituicao",
+        ids.Leiaute.V1_01,
+        "dps-101-substituicao.xml",
+        "nfse-101-substituicao.xml",
+        "emissao-substituicao.json",
+        _substituicao,
+    ),
+)
+
+
+@dataclass(frozen=True)
+class _Evento:
+    """Um evento do corpus: código, nomes de artefato e o template do ``pedRegEvento``.
+
+    ``montar`` devolve ``(chave da rota, pedido)`` — a rota tem de mirar a mesma ``chNFSe`` do
+    pedido, ou o core responde ``PedidoForaDaRota``.
+    """
+
+    codigo: str
+    pedido: str
+    evento: str
+    request: str
+    montar: Callable[[Mapping[str, str]], tuple[str, str]]
+
+
+_EVENTOS: Final = (
+    _Evento(
+        _CODIGO_SUBSTITUICAO,
+        "pedido-substituicao-105102.xml",
+        "evento-substituicao-105102.xml",
+        "substituicao.json",
+        _pedido_substituicao,
+    ),
+    _Evento(
+        _CODIGO_CANCELAMENTO,
+        "pedido-cancelamento-101101.xml",
+        "evento-cancelamento-101101.xml",
+        "cancelamento.json",
+        _pedido_de_cancelamento,
+    ),
 )
 
 
@@ -197,10 +317,12 @@ class _Gerador:
     saida: Path
 
     def executar(self) -> None:
-        """A sequência fixa de emissões (AD-3); cada uma publica as 50 posições da chave."""
+        """A sequência fixa de emissões (AD-3) e, depois delas, os dois eventos do corpus."""
         emitidas: dict[str, str] = {}
         for emissao in _EMISSOES:
             emitidas[emissao.rotulo] = self.emitir(emissao, emitidas)
+        for evento in _EVENTOS:
+            self.registrar(evento, emitidas)
 
     def emitir(self, emissao: _Emissao, emitidas: Mapping[str, str]) -> str:
         """Assina, valida no XSD, emite e grava o trio ``dps``/``nfse``/``request``."""
@@ -219,6 +341,30 @@ class _Gerador:
         self._gravar("nfse", emissao.nfse, nfse)
         self._gravar("requests", emissao.request, _json({"dpsXmlGZipB64": payload}))
         return posicoes
+
+    def registrar(self, evento: _Evento, emitidas: Mapping[str, str]) -> None:
+        """Assina, valida e POST o ``pedRegEvento``; grava o trio pedido/evento/request."""
+        chave, texto = evento.montar(emitidas)
+        pedido = assinar(texto, self.emitente, _CONFIG_DSIG_PEDIDO)
+        self.validadores.validar(pedido)
+        payload = codec.codificar(pedido)
+        corpo = _esperar(
+            self.cliente.post(
+                f"{_BASE_SEFIN}/nfse/{chave}/eventos",
+                json={_CAMPO_DO_PEDIDO: payload},
+            ),
+            201,
+            f"evento {evento.codigo}",
+        )
+        self._gravar("eventos", evento.pedido, pedido)
+        self._gravar("eventos", evento.evento, self._evento(corpo))
+        self._gravar("requests", evento.request, _json({_CAMPO_DO_PEDIDO: payload}))
+
+    def _evento(self, corpo: Mapping[str, str]) -> str:
+        """O ``eventoXmlGZipB64`` da resposta, decodificado e conferido no XSD do leiaute."""
+        evento = codec.decodificar(corpo[_CAMPO_DO_EVENTO])
+        self.validadores.validar(evento)
+        return evento
 
     def _gravar(self, pasta: str, nome: str, conteudo: str) -> None:
         destino = self.saida / pasta

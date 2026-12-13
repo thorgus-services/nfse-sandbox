@@ -70,34 +70,38 @@
     `cryptography`/`lxml`/`signxml`/`sqlite3`/`pydantic` no script; `core/`/`api/` intocados.
     `ruff format`; `uv run task check` verde; `slow` só se >1 s medido.
 
-- [ ] **T03:** Substituição #4 + leitura do `105102` + cancelamento explícito `101101`
+- [x] **T03:** Substituição #4 + `105102` pedido + cancelamento explícito `101101`
   - **Files:** `scripts/gen_examples.py`, `tests/integration/scripts/test_gen_examples.py`
   - **Acceptance:** #4 `dps-101-substituicao.xml` (`nDPS=400`, mesmo emitente/município/datas
     fixas de T02) com `infDPS/subst/chSubstda` = chave da NFS-e #1 (já emitida — E0042 exige
-    nota existente); emissão `201` → `nfse/nfse-101-substituicao.xml` +
-    `requests/emissao-substituicao.json`. A emissão com `subst` gera automaticamente o evento
-    `105102` registrado **contra a NFS-e substituída (#1)** — confirmado em
-    `core/use_cases.py::_gerar_substituicao` (`chave_ref=substituida`,
-    `seq=proximo_seq(substituida, codigo)` → 1); o `105102` **não** vem no corpo da emissão:
-    ler via `GET /SefinNacional/nfse/{chave#1}/eventos/105102/1` → `200 {eventoXmlGZipB64}` →
-    `eventos/evento-substituicao-105102.xml` (decodificado). Cancelamento explícito `101101`
-    mira a **NFS-e #2** (#1 já cancelada pelo `105102`): `pedRegEvento versao="1.01"`,
-    `infPedReg Id="PRE{chave#2}101101"`, `tpAmb=2`, `CNPJAutor=11222333000181`,
-    `chNFSe={chave#2}`, `dhEvento=2026-12-02T09:00:00-03:00`, `e101101` com
-    `xDesc`/`cMotivo=1`/`xMotivo` sintéticos; assinar com
-    `dataclasses.replace(CONFIG_DSIG_DPS, caminho_emitente=("infPedReg", "CNPJAutor"))`;
-    `POST /SefinNacional/nfse/{chave#2}/eventos` com
-    `{"pedidoRegistroEventoXmlGZipB64": codec.codificar(pedido_assinado)}` → `201
-    {eventoXmlGZipB64}`. Artefatos: `eventos/pedido-cancelamento-101101.xml` (pedido assinado),
-    `eventos/evento-cancelamento-101101.xml` (resposta decodificada),
-    `requests/cancelamento.json` com shape exato `{"pedidoRegistroEventoXmlGZipB64": "..."}`.
-    E0822 não ameaça: o prazo compara o `agora` do request com o `dhProc` recente da NFS-e,
-    não com o `dhEvento` fixo (AD-5). Testes (estendem T02): GET do `105102` na chave #1 seq 1
-    → 200 e XML valida no XSD 1.01; cancelamento → 201; pedido/evento validam no XSD;
-    `codec.decodificar(cancelamento.json)` == texto de `eventos/pedido-cancelamento-101101.xml`;
-    replay na ordem #1 → #4 → cancelamento da #2 funciona em instância nova (`create_app`
-    zerado); resposta ≠ esperada → exit 1. Nunca comparar bytes de assinatura/timestamps.
-    `ruff format`; `uv run task check` verde.
+    nota existente; o grupo vai depois de `cLocEmi`, antes de `prest`) + `cMotivo=99`/`xMotivo`
+    sintéticos; emissão `201` → `nfse/nfse-101-substituicao.xml` +
+    `requests/emissao-substituicao.json`. **AD-8:** a emissão com `subst` **não** gera o
+    `105102` na app montada (`EmitirNfse._conferir_substituicao` exige
+    `Operacao.autor_evento_fiscal`, que `app.py::_operacao` nunca configura), então o evento é
+    **pedido**: `pedRegEvento versao="1.01"` com `infPedReg Id="PRE{chave#1}105102"`,
+    `chNFSe={chave#1}`, `e105102` com
+    `xDesc="Cancelamento de NFS-e por Substituição"`/`cMotivo=99`/`xMotivo`/`chSubstituta={chave#4}`
+    → `POST /SefinNacional/nfse/{chave#1}/eventos` → `201 {eventoXmlGZipB64}` (mesmo caminho do
+    cancelamento; a leitura `GET …/105102/1` é provada no teste de replay). Cancelamento
+    explícito `101101` mira a **NFS-e #2** (#1 já cancelada pelo `105102`): `infPedReg
+    Id="PRE{chave#2}101101"`, `tpAmb=2`, `CNPJAutor=11222333000181`, `chNFSe={chave#2}`,
+    `dhEvento=2026-12-02T09:00:00-03:00`, `e101101` com
+    `xDesc="Cancelamento de NFS-e"`/`cMotivo=1`/`xMotivo` sintético; os dois pedidos são
+    assinados com `dataclasses.replace(CONFIG_DSIG_DPS, caminho_emitente=("infPedReg",
+    "CNPJAutor"))` e enviados como `{"pedidoRegistroEventoXmlGZipB64": codec.codificar(pedido)}`.
+    Artefatos: `eventos/pedido-{substituicao-105102,cancelamento-101101}.xml`,
+    `eventos/evento-{substituicao-105102,cancelamento-101101}.xml` (respostas decodificadas),
+    `requests/{substituicao,cancelamento}.json` com shape exato. E0822 não ameaça: o prazo
+    compara o `agora` do request com o `dhProc` recente da NFS-e, não com o `dhEvento` fixo
+    (AD-5). Testes (estendem T02): árvore com `eventos/` (4 XML) e `requests/` (6 nesta fase);
+    todo pedido assinado + válido no XSD + `Id`/`chNFSe` correctos; todo evento válido no XSD
+    com `infEvento/@Id` = `EVT` + chave + código + `001`; `codec.decodificar(request)` == texto
+    do XML correspondente (`dps/` ou `eventos/pedido-*`); replay na ordem #1→#4 →
+    `substituicao.json` → `cancelamento.json` em instância nova (`create_app` zerado) reproduz
+    as mesmas chaves e ainda deixa ler o `105102` por `GET` → 200; resposta ≠ esperada → exit 1
+    com o corpo no stderr e nada gravado (bancada em processo com transporte falso). Nunca
+    comparar bytes de assinatura/timestamps. `ruff format`; `uv run task check` verde.
 
 - [ ] **T04:** DPS 1.02 numérica #5 + variante sem assinatura #6 (E0717 × aceite)
   - **Files:** `scripts/gen_examples.py`, `tests/integration/scripts/test_gen_examples.py`
@@ -122,15 +126,19 @@
   - **Files:** `examples/**` (gerado pelo script), `examples/README.md`, `README.md` (só ajuste mínimo se nome divergir)
   - **Acceptance:** Executar `uv run scripts/gen_examples.py` (sem argumentos) na raiz;
     exit 0; commitar a árvore completa: `dps/` (6 XML: 4×1.01 + 1×1.02 + sem assinatura),
-    `nfse/` (5 XML emitidos pelo simulador), `eventos/` (3: `pedido-cancelamento-101101.xml`,
-    `evento-cancelamento-101101.xml`, `evento-substituicao-105102.xml`), `requests/` (6:
+    `nfse/` (5 XML emitidos pelo simulador), `eventos/` (4: `pedido-substituicao-105102.xml`,
+    `evento-substituicao-105102.xml`, `pedido-cancelamento-101101.xml`,
+    `evento-cancelamento-101101.xml`), `requests/` (7:
     `emissao.json`, `emissao-mei-simples.json`, `emissao-tomador-cpf.json`,
-    `emissao-substituicao.json`, `emissao-102.json`, `cancelamento.json`).
+    `emissao-substituicao.json`, `emissao-102.json`, `substituicao.json`,
+    `cancelamento.json`).
     `examples/README.md` documenta: ordem de replay numa instância `--no-mtls` **nova**
     (`--reset` ou `var/` inexistente — E0014 na reemissão): `emissao.json` (#1) →
     `emissao-mei-simples.json` (#2) → `emissao-tomador-cpf.json` (#3) →
     `emissao-substituicao.json` (#4, `chSubstda` = chave #1) → `emissao-102.json` (#5) →
-    `cancelamento.json` (mira a chave #2); fronteira de determinismo (AD-5):
+    `substituicao.json` (105102 sobre a chave #1, `chSubstituta` = #4) →
+    `cancelamento.json` (mira a chave #2); o `105102` é pedido, não gerado pela emissão (#4),
+    por AD-8; fronteira de determinismo (AD-5):
     `requests/` + chaves/Ids/números são replayáveis (datas fixas no passado, gzip MTIME=0),
     XML de `nfse/`/`eventos/` são snapshots (RSA efêmero + `dhProc` variam por regeneração);
     variante sem assinatura é DPS-only (E0717; a CLI não tem flag Emissor Web). Todos os
