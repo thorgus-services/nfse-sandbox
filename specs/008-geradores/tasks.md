@@ -122,7 +122,7 @@
     artefatos completa conforme design §3 (falta só `examples/README.md`, que é T05).
     `ruff format`; `uv run task check` verde.
 
-- [ ] **T05:** Corpus commitado `examples/` + `examples/README.md` (ordem de replay)
+- [x] **T05:** Corpus commitado `examples/` + `examples/README.md` (ordem de replay)
   - **Files:** `examples/**` (gerado pelo script), `examples/README.md`, `README.md` (só ajuste mínimo se nome divergir)
   - **Acceptance:** Executar `uv run scripts/gen_examples.py` (sem argumentos) na raiz;
     exit 0; commitar a árvore completa: `dps/` (6 XML: 4×1.01 + 1×1.02 + sem assinatura),
