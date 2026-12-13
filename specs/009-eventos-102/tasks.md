@@ -51,7 +51,7 @@ explícita (`@versao` do documento); nada rebaixa 1.02 a 1.01 nem forja `E####`/
     invariante `test_construir_evento_nao_confere_o_dv_da_chave_do_pedido` **permanece** e ganha um
     caso 1.02 numérico com DV trocado (o builder só vê forma, não confere DV).
 
-- [ ] **T03:** Caminho da DPS com `subst` em 1.02 + coerência de leiaute (AD-2/AD-5)
+- [x] **T03:** Caminho da DPS com `subst` em 1.02 + coerência de leiaute (AD-2/AD-5)
   - **Files:** `src/nfse_sandbox/core/eventos.py`, `tests/unit/core/test_eventos.py`
   - **Acceptance:** Em `core/eventos.py`: `construir_pedido_substituicao` calcula
     `leiaute = _LEIAUTE_POR_VERSAO[versao]` (herda o `@versao` da DPS) e, **antes** de montar,

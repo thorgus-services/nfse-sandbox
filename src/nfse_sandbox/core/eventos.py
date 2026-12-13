@@ -54,9 +54,10 @@ Decisões de simulação (onde a norma não fixa, o código decide e registra on
   cliente — o `TIPO EVENTOS DE NFSe`!G3/:H3 marca o autor como ``MEmis`` (município emissor) e a
   assinatura do pedido como não obrigatória, então :func:`construir_pedido_substituicao` **autora**
   o ``pedRegEvento`` a partir de ``infDPS/subst`` e o resultado alimenta :func:`construir_evento`.
-  O DV da chave substituída é conferido aqui
+  O DV da chave substituída é conferido aqui quando numérica
   (:meth:`nfse_sandbox.core.ids.Chave.parse_substituida` → ``E0042``, ``RN DPS_NFS-e``!D170/H170),
-  porque o XSD só vê 50 dígitos: o ``xsd.validar`` da DPS não confere o DV.
+  porque o XSD só vê 50 posições e o ``xsd.validar`` da DPS não confere o DV; a substituta 1.02
+  com letras tem a forma aceita e o DV não verificável (lacuna, AD-3).
 - **``nSeqEvento`` e ``nDFSe`` vêm de quem persiste** (T09): o sequencial é por (chave, tipo de
   evento) — ``UNIQUE (chave_ref, codigo_evento, num_seq_evento)`` no store (T03) — e ``nDFSe`` é o
   NSU alocado por inscrição para o próprio evento. Nada aqui lê disco ou relógio.
@@ -88,8 +89,6 @@ _VERSOES_DE_EVENTO: Final = frozenset({"1.00", "1.01", "1.02"})
 _LEIAUTE_POR_VERSAO: Final[Mapping[str, Leiaute]] = MappingProxyType(
     {"1.00": Leiaute.V1_01, "1.01": Leiaute.V1_01, "1.02": Leiaute.V1_02}
 )
-# Ainda usado pelo caminho da DPS com ``subst``; a T03 o substitui por _LEIAUTE_POR_VERSAO.
-_LEIAUTE_DE_EVENTO: Final = Leiaute.V1_01
 _AMBIENTE_SEFIN: Final = "2"
 _AMBIENTES_GERADORES: Final = frozenset({"1", "2", "3"})
 _LITERAL_ID_EVENTO: Final = "EVT"
@@ -100,7 +99,6 @@ _EVENTO_SUBSTITUICAO: Final = "105102"
 _CODIGOS_SUPORTADOS: Final = frozenset({_EVENTO_CANCELAMENTO, _EVENTO_SUBSTITUICAO})
 _DESCRICAO_SUBSTITUICAO: Final = "Cancelamento de NFS-e por Substituição"
 _CAMPO_SUBSTITUTA: Final = "chSubstituta"
-_LARGURA_CHAVE: Final = 50
 _LARGURA_CODIGO_EVENTO: Final = 6
 _LARGURA_SEQ_EVENTO: Final = 3
 _LARGURA_CNPJ: Final = 14
@@ -108,7 +106,6 @@ _LARGURA_MAXIMA_NDFSE: Final = 13
 _LARGURA_MAXIMA_VERPLIC: Final = 20
 _EVENTO_DO_PEDIDO: Final = re.compile(rf"e[0-9]{{{_LARGURA_CODIGO_EVENTO}}}")
 _DECLARACAO_XML: Final = re.compile(r"^\s*<\?xml[^?]*\?>\s*")
-_SO_DIGITOS: Final = re.compile(r"[0-9]+")
 
 
 # --------------------------------------------------------------------------- exceções
@@ -150,7 +147,8 @@ class PedidoIncompativel(ValueError):
 
 
 class DpsInaptaParaSubstituicao(ValueError):
-    """A DPS não declara a substituição, ou a chave substituta é de outro leiaute."""
+    """A DPS não declara a substituição, a chave substituída não cabe no leiaute, ou a
+    substituta é de leiaute diferente do ``@versao`` da DPS."""
 
     def __init__(self, motivo: str) -> None:
         self.motivo = motivo
@@ -209,11 +207,6 @@ def _exigir_fuso_de_saida(instant: datetime, campo: str) -> None:
         )
 
 
-def _cabe_em_TSChaveNFSe(valor: str) -> bool:
-    """As 50 posições numéricas do tipo — letras só existem no leiaute 1.02 (não gerado)."""
-    return len(valor) == _LARGURA_CHAVE and _SO_DIGITOS.fullmatch(valor) is not None
-
-
 # ----------------------------------------------------------------------- entradas frozen
 @dataclass(frozen=True)
 class InfosEvento:
@@ -247,7 +240,8 @@ class InfosSubstituicao:
     ``chave_substituta`` é a NFS-e recém-emitida; ``cnpj_autor`` é o CNPJ do município emissor,
     exigido como autor nos eventos do fisco (Anexo II 1.01, `RN EVENTO_PED.REG.EVENTO`!D19).
     ``evento`` traz o instante único (``dhEvento`` = ``dhProc``) e o ``verAplic`` compartilhados
-    com o ``evento``.
+    com o ``evento``. O leiaute da substituta precisa ser o mesmo ``@versao`` da DPS; a coerência
+    é conferida por :func:`construir_pedido_substituicao` (AD-5).
     """
 
     evento: InfosEvento
@@ -259,11 +253,6 @@ class InfosSubstituicao:
             raise TypeError("evento deve ser InfosEvento")
         if not isinstance(self.chave_substituta, Chave):
             raise TypeError("chave_substituta deve ser ids.Chave")
-        if self.chave_substituta.leiaute is not _LEIAUTE_DE_EVENTO:
-            raise DpsInaptaParaSubstituicao(
-                f"chave substituta de leiaute {self.chave_substituta.leiaute.value}"
-                " não cabe em evento 1.01"
-            )
         _exigir_digitos(self.cnpj_autor, _LARGURA_CNPJ, "cnpj_autor")
 
 
@@ -305,8 +294,14 @@ def construir_pedido_substituicao(dps_xml: str, infos: InfosSubstituicao) -> str
     """
     raiz = _raiz_da_dps(dps_xml)
     versao = _versao_de_evento(raiz)
+    leiaute = _LEIAUTE_POR_VERSAO[versao]
+    if infos.chave_substituta.leiaute is not leiaute:
+        raise DpsInaptaParaSubstituicao(
+            f"chave substituta de leiaute {infos.chave_substituta.leiaute.value}"
+            f" não cabe em evento {leiaute.value} (DPS @versao={versao!r})"
+        )
     subst = _filho_da_dps(_filho_da_dps(raiz, "infDPS"), "subst")
-    substituida = _chave_substituida(subst)
+    substituida = _chave_substituida(subst, leiaute)
     identificador = f"{_LITERAL_ID_PEDIDO}{substituida}{_EVENTO_SUBSTITUICAO}"
     conteudo = (
         _folha("tpAmb", _AMBIENTE_SEFIN)
@@ -376,14 +371,18 @@ def _corpo_do_id_do_pedido(inf: ElementTree.Element, chave: str, codigo: str) ->
     return f"{chave}{codigo}"
 
 
-def _chave_substituida(subst: ElementTree.Element) -> str:
-    """As 50 posições de ``subst/chSubstda`` com o DV conferido (``E0042``, via ``ids``)."""
+def _chave_substituida(subst: ElementTree.Element, leiaute: Leiaute) -> str:
+    """As 50 posições de ``subst/chSubstda``: forma no leiaute da DPS e DV via ``ids``.
+
+    Numérica com DV inválido é ``E0042`` (:meth:`Chave.parse_substituida`); alfanumérica 1.02
+    tem a forma aceita e o DV fica não verificável (lacuna), sem valor forjado.
+    """
     texto = _texto_da_dps(subst, "chSubstda")
-    if not _cabe_em_TSChaveNFSe(texto):
+    if not Chave.cabe_no_leiaute(texto, leiaute):
         raise DpsInaptaParaSubstituicao(
-            f"chSubstda com {len(texto)} posições fora de TSChaveNFSe"
+            f"chSubstda com {len(texto)} posições fora de TSChaveNFSe no leiaute {leiaute.value}"
         )
-    Chave.parse_substituida(f"{_LITERAL_CHAVE}{texto}", _LEIAUTE_DE_EVENTO)
+    Chave.parse_substituida(f"{_LITERAL_CHAVE}{texto}", leiaute)
     return texto
 
 

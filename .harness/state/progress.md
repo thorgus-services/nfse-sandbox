@@ -2,18 +2,18 @@
 - **Active Feature:** specs/009-eventos-102
 - **Milestone:** v1.0 — Simulador NFS-e Nacional
 - **SDD Phase:** implementation
-- **Progress:** 2/6 tasks completed
-- **Last Commit:** feat(009-eventos-102): segundo caminho de geracao no construir_evento [T02]
+- **Progress:** 3/6 tasks completed
+- **Last Commit:** feat(009-eventos-102): caminho da DPS com subst no leiaute 1.02 [T03]
 
 ## Immediate Next Step
-- T03 - Caminho da DPS com `subst` em 1.02: `construir_pedido_substituicao` roteia
-  `_LEIAUTE_POR_VERSAO[versao]`, `InfosSubstituicao` deixa de rejeitar `V1_02`, `_chave_substituida`
-  recebe o leiaute e os órfãos `_cabe_em_TSChaveNFSe`/`_SO_DIGITOS`/`_LEIAUTE_DE_EVENTO` saem.
+- T04 - Chave de rota alfanumérica (AD-4): `use_cases._chave_de_rota` roteia numérica (50 dígitos →
+  `V1_01`, DV conferido) / letras na forma 1.02 (`V1_02`, DV pulado) / resto
+  `ChaveDeRotaInvalida`; docstring + testes (`_chave_de_rota`, fluxo `E1831` sem escrever no banco).
 
-## Task Order (2/6)
+## Task Order (3/6)
 1. [x] T01 `ids.Chave.cabe_no_leiaute` (forma apenas, reusa `_FORMATOS_CHAVE`)
 2. [x] T02 `construir_evento` segundo caminho 1.02 (AD-1 + AD-2; `_LEIAUTE_POR_VERSAO`)
-3. [ ] T03 DPS com `subst` 1.02 + `InfosSubstituicao`/coerência de leiaute (AD-2/AD-5)
+3. [x] T03 DPS com `subst` 1.02 + `InfosSubstituicao`/coerência de leiaute (AD-2/AD-5)
 4. [ ] T04 `_chave_de_rota` alfanumérica (AD-4)
 5. [ ] T05 Integração ponta a ponta evento 1.02 (TestClient + XSD 1.02)
 6. [ ] T06 Documentar DV alfanumérico no fluxo de evento (AD-3, baseline/notas)
@@ -33,13 +33,19 @@
   `codigo`). O `@versao` herdado já era texto, então `PRE`/`EVT` 1.02 saem sem mudança de
   concatenação (AD-6). Vetores novos: `_CHAVE_102_POSICOES`; testes de pattern `TSIdEvento`/
   `TSIdPedRegEvt` 1.02 e de DV trocado invisível ao builder em 1.02.
-- **Estado intermediário da T02:** `_LEIAUTE_DE_EVENTO` (V1_01) e `_cabe_em_TSChaveNFSe` continuam
-  só para o caminho da DPS com `subst`; remover na T03 junto de `_SO_DIGITOS`.
-  `test_pedido_de_substituicao_rejeita_dps_102_sem_rebaixar` foi removido (a premissa caiu com o
-  mapa); a T03 repõe a cobertura com `test_pedido_de_substituicao_herda_o_versao_102_da_dps` e a
-  coerência de leiaute DPS × substituta (AD-5). O caminho `subst` com DPS 1.02 ainda não confere a
-  coerência do leiaute — não liberar antes da T03.
-- T03/T04 substituem `_cabe_em_TSChaveNFSe` por `Chave.cabe_no_leiaute`; invariante
+- **T03 entregue:** `construir_pedido_substituicao` calcula `leiaute = _LEIAUTE_POR_VERSAO[versao]`
+  logo após ler o `@versao` da DPS e confere `infos.chave_substituta.leiaute is leiaute` **antes** de
+  buscar `infDPS/subst` → `DpsInaptaParaSubstituicao` sem `codigo` (AD-5). `InfosSubstituicao` não
+  rejeita mais `V1_02` (só valida tipos e `cnpj_autor` 14 numéricos); `_chave_substituida(subst,
+  leiaute)` confere forma via `Chave.cabe_no_leiaute` e DV via `Chave.parse_substituida(..., leiaute)`
+  (`E0042` para numérica com DV inválido; alfanumérica fica `dv_verificado=False`). Órfãos removidos:
+  `_LEIAUTE_DE_EVENTO`, `_cabe_em_TSChaveNFSe`, `_SO_DIGITOS` e `_LARGURA_CHAVE`.
+- Ordem dos testes preservada: `test_construir_pedido_exige_dps_com_subst` continua verde porque a
+  coerência de leiaute (1.01×1.01) não dispara antes das faltas estruturais; a antiga
+  `test_infos_substituicao_recusam_chave_de_outro_leiaute` virou
+  `test_infos_substituicao_aceitam_chave_102_na_construcao` + testes de coerência no builder
+  (1.01×1.02 e 1.02×1.01 → `DpsInaptaParaSubstituicao`).
+- T04 substitui o roteamento numérico de `_chave_de_rota`; invariante
   `test_construir_evento_nao_confere_o_dv_da_chave_do_pedido` permanece (AD-2 é só forma).
 - AD-4 (T04): rota numérica→1.01, letras na forma 1.02→1.02, senão `ChaveDeRotaInvalida`.
   Consequência documentada: GET compartilhado com chave bem-formada com letras inexistente responde
