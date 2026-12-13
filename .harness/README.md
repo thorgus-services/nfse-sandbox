@@ -86,6 +86,12 @@ não recarrega o env — para atribuir tokens à task correta, **saia e relance 
 ciclo `next` (o passo 5 do playbook já recomenda isso). Sessões longas ficam com a fase/task
 do momento do launch.
 
+**Com o proxy SDD do ai-observer ativo** (OTLP em `localhost:4317`), essa limitação deixa de
+existir: o proxy reescreve `sdd.feature/phase/task/milestone` a partir do estado em disco a
+cada export (10s) — `/clear` e mudanças de fase na mesma sessão refletem em ≤10s, sem
+relaunch. Ver `ai-observer/README.md` (caveat: atribuição na fronteira da transição é
+aproximada, ≤10s de tokens).
+
 ### Outros CLIs (adapters futuros)
 O schema `sdd.*` é neutro; só o mecanismo de injeção muda:
 - **Claude Code**: enablement/endpoint no `~/.claude/settings.json` (projeto não pode setar
@@ -97,7 +103,8 @@ O schema `sdd.*` é neutro; só o mecanismo de injeção muda:
 - **Gemini CLI**: mesmo mecanismo do Qwen (`.gemini/.env`).
 
 ### Backend (ai-observer)
-Collector OTel → Prometheus → Grafana. No exporter Prometheus,
+Proxy SDD (gRPC 4317, enriquecimento dinâmico) → Collector OTel (gRPC direto 4327, HTTP 4318)
+→ Prometheus → Grafana. No exporter Prometheus,
 `resource_constant_labels.included` deve listar `ai_agent`, `service.name`, `sdd.repo`,
 `sdd.milestone`, `sdd.feature`, `sdd.phase`, `sdd.task`, `llm.provider` (labels chegam como
 `sdd_repo`, `sdd_phase`, … — pontos viram underscores). No collector 0.167+, o processor
