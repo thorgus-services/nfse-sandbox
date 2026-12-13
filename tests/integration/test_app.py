@@ -261,6 +261,36 @@ def test_mtls_emite_e_estado_sobrevive_ao_reabrir_o_banco(montar, emissor) -> No
         assert head.content == b""
 
 
+def test_e2e_fluxo_feliz_completo(montar, emissor) -> None:
+    with montar(certificado=emissor.certificado_pem) as b:
+        emissao = b.cliente.post(
+            "/SefinNacional/nfse",
+            json={"dpsXmlGZipB64": _payload(_dps(), emissor)},
+        )
+        assert emissao.status_code == 201, emissao.text
+        assert emissao.json()["tipoAmbiente"] == 2
+        chave = emissao.json()["chaveAcesso"]
+        assert chave
+
+        consulta = b.cliente.get(f"/SefinNacional/nfse/{chave}")
+        assert consulta.status_code == 200, consulta.text
+        assert consulta.json()["chaveAcesso"] == chave
+
+        evento = b.cliente.post(
+            f"/SefinNacional/nfse/{chave}/eventos",
+            json={
+                "pedidoRegistroEventoXmlGZipB64": _payload(
+                    _pedido(chave), emissor, _CONFIG_PEDIDO
+                )
+            },
+        )
+        assert evento.status_code == 201, evento.text
+
+        distribuicao = b.cliente.get("/contribuintes/DFe/0")
+        assert distribuicao.status_code == 200, distribuicao.text
+        assert distribuicao.json()["LoteDFe"], distribuicao.text
+
+
 def test_mtls_sem_certificado_responde_codigo_da_familia(montar, emissor) -> None:
     with montar() as b:
         resposta = b.cliente.post(

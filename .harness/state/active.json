@@ -1,4 +1,5 @@
 {
-  "activeFeatureDir": null,
-  "phase": "idle"
+  "activeFeatureDir": "specs/010-verificacao-final-readme",
+  "phase": "implementation",
+  "milestone": "v1.0 — Simulador NFS-e Nacional"
 }
