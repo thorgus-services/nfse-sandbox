@@ -46,13 +46,15 @@
   | 1 | `dps-101-regime-normal.xml` | regime normal (`opSimpNac=1`), com alíquota | sim | — |
   | 2 | `dps-101-mei-simples.xml` | MEI/Simples (`opSimpNac=2`), **sem alíquota** (E0625) | sim | — |
   | 3 | `dps-101-tomador-cpf.xml` | tomador e-CPF fictício `12345678909` (DV válido) | sim | — |
-  | 4 | `dps-101-substituicao.xml` | `subst/chSubstda` = chave da NFS-e #1 | sim | `105102` automático sobre a NFS-e #1 |
+  | 4 | `dps-101-substituicao.xml` | `subst/chSubstda` = chave da NFS-e #1 | sim | `105102` **pedido** contra a NFS-e #1 (AD-8) |
   | 5 | `dps-102-numerica.xml` | leiaute 1.02, CNPJ/chave somente numéricos | sim | — |
   | 6 | `dps-101-sem-assinatura.xml` | variante Emissor Web (sem `ds:Signature`) | **não** (AD-4) | — |
 
-  O cancelamento explícito `101101` (`cancelamento.json`) mira a **NFS-e #2** — a #1 já
-  foi cancelada pelo `105102` da substituição. `nDPS` distintos (100/200/300/400/500,
-  série `1`) para não disparar E0014 (unicidade município/emitente/série/número).
+  Os dois eventos do corpus são `pedRegEvento` assinados pelo emitente: o `105102`
+  sobre a **NFS-e #1** (vinculado à #4) e o `101101` (`cancelamento.json`) sobre a
+  **NFS-e #2** — a #1 já foi cancelada pelo `105102` da substituição. `nDPS` distintos
+  (100/200/300/400/500, série `1`) para não disparar E0014 (unicidade
+  município/emitente/série/número).
 - **Trade-offs:** um emitente único mantém o fluxo mTLS do README viável com um só
   `emitente.crt` (E0718 exige signatário = emitente); o cenário MEI com o mesmo CNPJ do
   regime normal é fictício por construção (o simulador não cruza cadastro RFB). MEI sem
@@ -114,6 +116,24 @@
   `.gitattributes` não muda: os XML de `examples/` nascem LF e a normalização
   `autocrlf=input` é inócua para material gerado (diferente de `docs/official/**`).
 
+### AD-8 — `105102` é pedido pelo script, não gerado pela emissão com `subst`
+- **Chosen Approach:** o corpus obtém o `105102` de um `pedRegEvento` assinado pelo emitente
+  (`POST /nfse/{chave#1}/eventos`), exatamente como o `101101`. A DPS #4 continua declarando
+  `subst/chSubstda` = chave da #1 (prova de que o campo é aceito e de que `E0042` passa com a
+  nota já distribuída), mas **não** se conta com a geração automática do evento.
+- **Por quê (lacuna encontrada em T03):** `EmitirNfse._conferir_substituicao`
+  (`core/use_cases.py`) devolve `None` quando `Operacao.autor_evento_fiscal` não está
+  configurado, e o composition root (`app.py::_operacao`) nunca o passa — `config.Settings`
+  não tem o campo. Medido: emissão #4 → `201` e `select … from evento` vazio. O fluxo só é
+  exercitado hoje por testes unitários que injetam o valor.
+- **Trade-offs:** o `105102` fica autorizado pelo `CNPJAutor` do emitente, enquanto o Anexo II
+  marca o município emissor (`MEmis`) como autor desse evento — fidelidade menor, deliberada e
+  a ser documentada no `examples/README.md` (T05). Alternativa rejeitada: ligar
+  `autor_evento_fiscal` em `config.py`/`app.py`/`__main__.py`, que mudaria a stack
+  (não-objetivo de 008: "lacuna de core encontrada vira ciclo próprio") e ainda dependeria de
+  um CNPJ de município que nenhuma fonte do corpus nomeia. A lacuna vai para
+  `.harness/lessons.md` no `retro` e para um ciclo próprio de wiring.
+
 ## 2. Component & Sequence Flow
 
 ```mermaid
@@ -159,9 +179,10 @@ sequenceDiagram
         S->>S: Chave.parse(chave, leiaute) — DV conferido
         S->>S: grava dps/*.xml, nfse/*.xml (decodificado), requests/*.json
     end
-    Note over S,A: #4 (subst) gera 105102 sobre a NFS-e #1
-    S->>A: GET /nfse/{chave#1}/eventos/105102/1
-    A-->>S: 200 {eventoXmlGZipB64} → eventos/evento-substituicao-105102.xml
+    Note over S,A: os dois eventos são pedidos (AD-8) — a emissão #4 não gera o 105102
+    S->>S: monta pedRegEvento 105102 (chNFSe #1, chSubstituta #4), assina (config pedido)
+    S->>A: POST /nfse/{chave#1}/eventos {pedidoRegistroEventoXmlGZipB64}
+    A-->>S: 201 {eventoXmlGZipB64} → eventos/{pedido,evento}-substituicao-105102.xml
     S->>S: monta pedRegEvento 101101 sobre chave #2, assina (config pedido)
     S->>A: POST /nfse/{chave#2}/eventos {pedidoRegistroEventoXmlGZipB64}
     A-->>S: 201 {eventoXmlGZipB64}
@@ -171,10 +192,10 @@ sequenceDiagram
 ```
 
 Notas de fluxo:
-- O `105102` **não** vem no corpo da emissão (`resposta_de_emissao` só carrega a NFS-e);
-  é lido pela consulta de evento sobre a chave substituída (ou ADN). O ponto exato de
-  vinculação (chave da nota substituída × substituta) é confirmado na implementação
-  contra `use_cases.py`/`store.py` — o teste de integração cobre o caminho escolhido.
+- O `105102` **não** vem no corpo da emissão (`resposta_de_emissao` só carrega a NFS-e) e a
+  rota automática (`EmitirNfse._conferir_substituicao`) está desligada na app montada — ver
+  AD-8. O pedido assinado do próprio `105102` é o caminho do script; a leitura por
+  `GET /nfse/{chave#1}/eventos/105102/1` é provada no teste de replay.
 - `gen_certs.py` é linear: parse → validação de forma → CA → cliente(e-CNPJ) →
   servidor → (opcional e-CPF) → grava 6/8 arquivos PEM. Sem rede, sem banco.
 
@@ -211,16 +232,18 @@ examples/
 │   ├── nfse-101-tomador-cpf.xml
 │   ├── nfse-101-substituicao.xml
 │   └── nfse-102-numerica.xml
-├── eventos/
+├── eventos/                          # 4 XML: 2 pedidos assinados + 2 eventos do simulador
+│   ├── pedido-substituicao-105102.xml    # pedRegEvento 105102 (chNFSe #1, chSubstituta #4)
+│   ├── evento-substituicao-105102.xml    # evento assinado pelo simulador (201)
 │   ├── pedido-cancelamento-101101.xml    # pedRegEvento assinado pelo "contribuinte"
-│   ├── evento-cancelamento-101101.xml    # evento assinado pelo simulador (201)
-│   └── evento-substituicao-105102.xml    # gerado automaticamente pela emissão #4
+│   └── evento-cancelamento-101101.xml    # evento assinado pelo simulador (201)
 └── requests/                        # JSON do contrato, payload gzip+base64
     ├── emissao.json                 # DPS #1 — PRIMEIRA emissão de uma instância nova
     ├── emissao-mei-simples.json     # DPS #2
     ├── emissao-tomador-cpf.json     # DPS #3
     ├── emissao-substituicao.json    # DPS #4 (chSubstda = chave da NFS-e #1)
     ├── emissao-102.json             # DPS #5
+    ├── substituicao.json            # pedRegEvento 105102 sobre a chave da NFS-e #1
     └── cancelamento.json            # pedRegEvento 101101 sobre a chave da NFS-e #2
 ```
 
@@ -228,9 +251,9 @@ examples/
   `{"pedidoRegistroEventoXmlGZipB64": "..."}` (`api/models.py`), sem campos extras.
 - Chaves/Ids/DV nascem do `core/ids` via emissão real — nunca o placeholder do contrato.
 - `examples/README.md` documenta a ordem de replay (emissão #1 antes de
-  `emissao-substituicao.json`; #2 antes de `cancelamento.json`) e que os XML de
-  `nfse/`/`eventos/` são snapshots (assinatura/timestamps de geração), enquanto
-  `requests/` + chaves são replayáveis numa instância `--no-mtls` nova.
+  `emissao-substituicao.json` e de `substituicao.json`; #2 antes de `cancelamento.json`) e
+  que os XML de `nfse/`/`eventos/` são snapshots (assinatura/timestamps de geração),
+  enquanto `requests/` + chaves são replayáveis numa instância `--no-mtls` nova.
 
 ### Edge Cases & Fallbacks
 - **Documento malformado** (`gen_certs`): `parser.error` → exit 2, nada gerado.
