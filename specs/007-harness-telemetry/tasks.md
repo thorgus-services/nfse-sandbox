@@ -27,7 +27,7 @@
     - Sensor `node --test .harness/tests/` adicionado ao `pre-commit` em `config.json`.
     - `node --test .harness/tests/` verde; sensores pre-commit verdes.
 
-- [ ] **T02:** Regeneração automática em `status`/`check`, gitignore e playbooks
+- [x] **T02:** Regeneração automática em `status`/`check`, gitignore e playbooks
   - **Files:** `.harness/cli.mjs`, `.gitignore`, `.harness/prompts/01-specify.md`, `.harness/prompts/04-next.md`, `.harness/tests/telemetry.test.mjs`
   - **Acceptance:**
     - `showStatus()` e `runChecks()` chamam a escrita de `.qwen/.env` (mesma função do

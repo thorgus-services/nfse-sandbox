@@ -27,6 +27,7 @@ Follow these steps in exact order:
        "phase": "specify"
      }
      ```
+   - If the user names a milestone (marco) for this feature, add `"milestone": "<slug>"` to `active.json`; otherwise omit it (SDD telemetry defaults to `standalone`).
    - Update `.harness/state/progress.md` noting that `spec.md` is created and awaiting human review.
 
 5. **Human Checkpoint (Stop):**

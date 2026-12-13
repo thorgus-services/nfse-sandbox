@@ -183,6 +183,14 @@ function emitTelemetry(overrides = {}, { write = true } = {}) {
   console.log(line);
 }
 
+function refreshTelemetryEnv() {
+  try {
+    writeQwenEnv(resourceAttributesLine(deriveTelemetry()));
+  } catch (err) {
+    console.error(`⚠️ Could not refresh ${QWEN_ENV_PATH}: ${err.message}`);
+  }
+}
+
 function readIndexContent(relPath) {
   try {
     return getOutput(`git show ":${relPath}"`);
@@ -327,6 +335,7 @@ function verifyState() {
 
 function runChecks(stage) {
   const config = loadConfig();
+  refreshTelemetryEnv();
   console.log(`🔍 Running sensors [${stage}]...`);
 
   if (stage === 'pre-commit' && config.enforceStateOnCommit !== false) {
@@ -348,6 +357,7 @@ function runChecks(stage) {
 }
 
 function showStatus() {
+  refreshTelemetryEnv();
   const active = loadActiveState();
   if (!active.activeFeatureDir) {
     console.log('ℹ️ Phase: idle | No active feature. Run `spec <idea>` to start.');

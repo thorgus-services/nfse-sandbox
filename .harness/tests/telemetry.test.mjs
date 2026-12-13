@@ -134,3 +134,13 @@ test('special characters in values are percent-encoded', () => {
   const res = run(dir, '--format=env', '--feature=a,b=c%d');
   assert.match(res.stdout, /sdd\.feature=a%2Cb%3Dc%25d/);
 });
+
+test('status regenerates the env file pointing at the pending task', () => {
+  const dir = fixture();
+  writeState(dir, { activeFeatureDir: 'specs/009-demo', phase: 'implementation' });
+  writeTasks(dir, 'specs/009-demo', TASKS_MIXED);
+  const res = spawnSync(process.execPath, [CLI, 'status'], { cwd: dir, encoding: 'utf8' });
+  assert.equal(res.status, 0);
+  const content = fs.readFileSync(path.join(dir, '.qwen', '.env'), 'utf8');
+  assert.match(content, /^OTEL_RESOURCE_ATTRIBUTES=.*sdd\.phase=execution,sdd\.task=T02$/m);
+});
