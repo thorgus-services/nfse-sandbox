@@ -8,7 +8,8 @@
       "uv run pytest tests/unit -q"
     ],
     "pre-push": [
-      "uv run task check"
+      "uv run task check",
+      "uv run task examples"
     ]
   }
 }
