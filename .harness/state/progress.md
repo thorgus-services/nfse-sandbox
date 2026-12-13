@@ -31,6 +31,10 @@
 - T03: README ganhou seção "Telemetria SDD (OTel)" (setup, matriz, relaunch, adapters
   futuros, backend ai-observer); `~/.qwen/.env` criado com defaults ad-hoc (máquina do
   usuário, fora do repo); `llm.provider` fica a cargo do usuário (settings/alias por provedor).
+- Pós-T03 (follow-up aprovado): proxy OTLP de enriquecimento dinâmico no ai-observer
+  (`sdd-proxy`, gRPC 4317; collector direto 4327) — reescreve sdd.feature/phase/task/milestone
+  do estado em disco a cada export (10s); `/clear` e troca de fase na mesma sessão funcionam.
+  README do harness atualizado (relaunch vira opcional com o proxy ativo).
 - Stack ai-observer já corrigido e verificado fora deste repo (não é repo git):
   collector com `transform` no nível certo + `queue_batch` (batch está Deprecated no
   collector 0.167.0; queue_batch é o substituto Beta, schema com bloco `batch:` aninhado);
