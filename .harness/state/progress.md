@@ -1,14 +1,17 @@
 # Current State — Feature 007: Telemetria SDD via atributos de recurso OTel
 - **Active Feature:** `specs/007-harness-telemetry`
 - **SDD Phase:** implementation
-- **Progress:** 0/3 tasks completed
-- **Last Commit:** (setup do ciclo 007 em andamento)
-- **Sensor Status:** pre-commit verde no main (006 mergeada via PR #12)
+- **Progress:** 1/3 tasks completed (T01 done)
+- **Last Commit:** `docs(007-harness-telemetry): spec e plano de tarefas da telemetria SDD`
+- **Sensor Status:** pre-commit verde (node --test 10/10, lint, typecheck, 851 unit)
 
 ## Immediate Next Step
-- T01 — Comando `telemetry` no cli.mjs (derivação, escrita em `.qwen/.env`, testes node:test, sensor).
+- T02 — Regeneração automática em `status`/`check`, `/.qwen/.env` no `.gitignore`, playbooks (01-specify milestone, 04-next relaunch).
 
 ## Critical Context (Do Not Forget)
+- T01: `cli.mjs` ganhou `telemetry` (deriveTelemetry/writeQwenEnv/emitTelemetry + PHASE_MAP,
+  overrides --phase/--task/--milestone/--feature, --format=env só imprime); 10 testes
+  node:test em `.harness/tests/telemetry.test.mjs`; sensor pre-commit `node --test .harness/tests/`.
 - Stack ai-observer já corrigido e verificado fora deste repo (não é repo git):
   collector com `transform` no nível certo + `queue_batch` (batch está Deprecated no
   collector 0.167.0; queue_batch é o substituto Beta, schema com bloco `batch:` aninhado);
