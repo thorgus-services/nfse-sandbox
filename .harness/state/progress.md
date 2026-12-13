@@ -1,17 +1,20 @@
 # Current State — Feature 007: Telemetria SDD via atributos de recurso OTel
 - **Active Feature:** `specs/007-harness-telemetry`
 - **SDD Phase:** implementation
-- **Progress:** 1/3 tasks completed (T01 done)
-- **Last Commit:** `docs(007-harness-telemetry): spec e plano de tarefas da telemetria SDD`
-- **Sensor Status:** pre-commit verde (node --test 10/10, lint, typecheck, 851 unit)
+- **Progress:** 2/3 tasks completed (T01–T02 done)
+- **Last Commit:** `feat(007-harness-telemetry): comando telemetry deriva atributos SDD do estado [T01]`
+- **Sensor Status:** pre-commit verde (node --test 11/11, lint, typecheck, 851 unit)
 
 ## Immediate Next Step
-- T02 — Regeneração automática em `status`/`check`, `/.qwen/.env` no `.gitignore`, playbooks (01-specify milestone, 04-next relaunch).
+- T03 — Seção de telemetria no `.harness/README.md` + smoke end-to-end com `qwen -p` real (labels sdd.* no collector).
 
 ## Critical Context (Do Not Forget)
 - T01: `cli.mjs` ganhou `telemetry` (deriveTelemetry/writeQwenEnv/emitTelemetry + PHASE_MAP,
   overrides --phase/--task/--milestone/--feature, --format=env só imprime); 10 testes
   node:test em `.harness/tests/telemetry.test.mjs`; sensor pre-commit `node --test .harness/tests/`.
+- T02: `status`/`check` regeneram `.qwen/.env` (refreshTelemetryEnv, falha só avisa);
+  `/.qwen/.env` gitignored; 01-specify menciona `milestone` opcional; 04-next passo 5
+  recomenda relaunch do CLI (atributos OTel só refrescam em processo novo).
 - Stack ai-observer já corrigido e verificado fora deste repo (não é repo git):
   collector com `transform` no nível certo + `queue_batch` (batch está Deprecated no
   collector 0.167.0; queue_batch é o substituto Beta, schema com bloco `batch:` aninhado);

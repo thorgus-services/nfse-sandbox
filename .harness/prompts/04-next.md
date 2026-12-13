@@ -35,4 +35,4 @@ Follow these steps in exact order:
 
 5. **Clean Termination:**
    - Confirm that the commit and updated state are saved to disk.
-   - Inform the user that they can safely **clear context (`/clear`)** or **close/reboot** their session.
+   - Inform the user that they can safely **close and relaunch the CLI** — recommended, because the OTel resource attributes in `.qwen/.env` (refreshed by the pre-commit sensor to point at the next task) only load in a new process; `/clear` alone keeps the previous task's telemetry. Clearing context (`/clear`) remains safe for state, just not for per-task telemetry attribution.
