@@ -149,7 +149,7 @@
     da fase 7). `examples/` rastreado pelo git (não gitignored); regeneração sobrescreve com
     exit 0. Sensores pre-commit verdes no commit.
 
-- [ ] **T06:** Teste dos exemplos commitados + sensor `examples` no pre-push + `.gitignore`
+- [x] **T06:** Teste dos exemplos commitados + sensor `examples` no pre-push + `.gitignore`
   - **Files:** `tests/integration/examples/test_exemplos_commitados.py`, `pyproject.toml`, `.harness/config.json`, `.gitignore`
   - **Acceptance:** Teste dedicado valida o corpus **commitado** (rápido: só XSD/parse, sem
     geração RSA; não marcar `slow`): todo XML de `examples/` valida via

@@ -65,22 +65,22 @@ emissão → consulta → evento → distribuição sem montar nada à mão.
   dados fiscais reais.
 
 ## 4. Global Acceptance Criteria
-- [ ] `uv run scripts/gen_certs.py --cnpj 11222333000181` cria `certs/` com `ca.crt`,
+- [x] `uv run scripts/gen_certs.py --cnpj 11222333000181` cria `certs/` com `ca.crt`,
       `emitente.crt`/`emitente.key`, `servidor.crt`/`servidor.key` (e `tomador.*` com `--cpf`);
       `python -m nfse_sandbox --certs-dir certs/` sobe HTTPS/mTLS com esses arquivos e o curl com
       `--cert certs/emitente.crt --key certs/emitente.key` emite `201` com `tipoAmbiente=2`.
-- [ ] `uv run scripts/gen_examples.py` regenera `examples/` sem `certs/`/`var/` pré-existentes,
+- [x] `uv run scripts/gen_examples.py` regenera `examples/` sem `certs/`/`var/` pré-existentes,
       termina com exit 0 e é idempotente (segunda execução sobrescreve sem erro).
-- [ ] `examples/dps/` contém as 4 DPS 1.01 (regime normal, MEI/Simples, tomador CPF,
+- [x] `examples/dps/` contém as 4 DPS 1.01 (regime normal, MEI/Simples, tomador CPF,
       substituição), a DPS 1.02 numérica e a variante sem assinatura; todas validam no pacote XSD
       do seu leiaute (validação cruzada 1.01×1.02 reprovada nos dois sentidos).
-- [ ] `examples/nfse/` contém as NFS-e emitidas pelo simulador com `@versao` herdada e DV válido
+- [x] `examples/nfse/` contém as NFS-e emitidas pelo simulador com `@versao` herdada e DV válido
       calculado por `core/ids` (não o placeholder do contrato); `examples/eventos/` contém o
       cancelamento `101101` e o de substituição.
-- [ ] `examples/requests/emissao.json` e `cancelamento.json` funcionam no fluxo de curl do README
+- [x] `examples/requests/emissao.json` e `cancelamento.json` funcionam no fluxo de curl do README
       contra uma instância `--no-mtls` nova (emissão `201`; cancelamento da NFS-e emitida aceito),
       na ordem documentada.
-- [ ] Todos os documentos usam CNPJ/CPF fictícios com DV válido; nenhum dado fiscal real.
-- [ ] Testes de integração cobrem os dois scripts; teste dedicado valida os exemplos commitados
+- [x] Todos os documentos usam CNPJ/CPF fictícios com DV válido; nenhum dado fiscal real.
+- [x] Testes de integração cobrem os dois scripts; teste dedicado valida os exemplos commitados
       (XSD + DV); sensor pre-push inclui a validação XSD dos exemplos.
-- [ ] All `pre-commit` and `pre-push` sensors pass with zero errors.
+- [x] All `pre-commit` and `pre-push` sensors pass with zero errors.
