@@ -90,7 +90,7 @@ explícita (`@versao` do documento); nada rebaixa 1.02 a 1.01 nem forja `E####`/
     (espelha `test_evento_para_nfse_inexistente_levanta_e1831_sem_escrever`, trocando a chave da rota
     pela alfanumérica). Regressão: rota numérica com DV divergente segue `ChaveDivergente`.
 
-- [ ] **T05:** Integração ponta a ponta de evento 1.02 (TestClient + XSD 1.02)
+- [x] **T05:** Integração ponta a ponta de evento 1.02 (TestClient + XSD 1.02)
   - **Files:** `tests/integration/api/test_sefin.py`
   - **Acceptance:** Ajustar o helper `_pedido` para aceitar `versao: str = "1.01"` (e usá-la no
     atributo `versao`) e suportar `codigo` `105102` com `substituta` (parametrizar o grupo `e105102`);

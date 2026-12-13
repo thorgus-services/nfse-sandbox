@@ -98,6 +98,10 @@ _AGORA: Final = datetime(2026, 12, 12, 9, 30, 15, tzinfo=_FUSO)
 _BASE: Final = "/SefinNacional"
 _BASE_ALTERNATIVA: Final = "/API/SefinNacional"
 _TIPO_EVENTO_CANCELAMENTO: Final = "101101"
+_TIPO_EVENTO_SUBSTITUICAO: Final = "105102"
+# Chave 1.02 só com letras (9+14+22+4+1, DV ``1`` numérico): forma aceita pelo leiaute, DV
+# alfanumérico sem regra escrita (AD-3) — forma, nunca aceitação fiscal.
+_CHAVE_ALFANUMERICA_102: Final = "355030822AB2223330001810000000000100261200001ABCD1"
 
 # Os caminhos do certificado diferem por documento assinado: DPS na entrada, NFSe/evento na
 # saída e `pedRegEvento` (raiz própria) na verificação do pedido do autor.
@@ -235,16 +239,28 @@ def _pedido(
     chave: str,
     *,
     codigo: str = _TIPO_EVENTO_CANCELAMENTO,
+    versao: str = "1.01",
+    substituta: str | None = None,
     autor: str = _CNPJ,
     dh_evento: str = "2026-12-02T09:00:00-03:00",
 ) -> str:
-    """`pedRegEvento` 1.01 com o `Id` = `PRE` + chave + código, como o leiaute exige."""
-    grupo = (
-        "<e101101><xDesc>Cancelamento de NFS-e</xDesc><cMotivo>1</cMotivo>"
-        "<xMotivo>Erro na emissao da NFS-e de teste</xMotivo></e101101>"
-    )
+    """`pedRegEvento` na versão pedida, com o `Id` = `PRE` + chave + código do evento."""
+    if codigo == _TIPO_EVENTO_SUBSTITUICAO:
+        if substituta is None:
+            raise ValueError("o 105102 exige a chave da NFS-e substituta")
+        grupo = (
+            "<e105102><xDesc>Cancelamento de NFS-e por Substituição</xDesc>"
+            "<cMotivo>01</cMotivo>"
+            "<xMotivo>Erro na emissao da NFS-e de teste</xMotivo>"
+            f"<chSubstituta>{substituta}</chSubstituta></e105102>"
+        )
+    else:
+        grupo = (
+            "<e101101><xDesc>Cancelamento de NFS-e</xDesc><cMotivo>1</cMotivo>"
+            "<xMotivo>Erro na emissao da NFS-e de teste</xMotivo></e101101>"
+        )
     return (
-        f'<pedRegEvento xmlns="{_NAMESPACE}" versao="1.01">'
+        f'<pedRegEvento xmlns="{_NAMESPACE}" versao="{versao}">'
         f'<infPedReg Id="PRE{chave}{codigo}">'
         "<tpAmb>2</tpAmb>"
         "<verAplic>CONTRIBUINTE-1.0</verAplic>"
@@ -975,3 +991,87 @@ def test_evento_valor_acima_do_limite_E0823(montar, emissor) -> None:
     ) as bancada:
         assinado = _assinar_com_emissor(_pedido(chave), emissor, _CONFIG_PEDIDO)
         _conferir_rejeicao(_post_evento(bancada, chave, assinado), 400, "E0823")
+
+
+# ------------------------------------------------------------------------------- eventos 1.02
+def test_registrar_evento_102_101101_valida_so_no_pacote_102(
+    montar, emissor, validadores
+) -> None:
+    """Pedido e evento herdam o ``@versao`` 1.02; o XML só valida no pacote 1.02.
+
+    Forçar o literal 1.01 na raiz do evento é a alça do loader para provar a rejeição cruzada
+    (o mesmo padrão de ``test_emissao_valida_cruzado_so_no_pacote_da_versao``).
+    """
+    with montar() as bancada:
+        chave = _emitir(bancada, _dps_102())["chaveAcesso"]
+        assinado = _assinar_com_emissor(
+            _pedido(chave, versao="1.02"), emissor, _CONFIG_PEDIDO
+        )
+        resposta = _post_evento(bancada, chave, assinado)
+        assert resposta.status_code == 201, resposta.text
+        corpo = resposta.json()
+        evento_xml = codec.decodificar(corpo["eventoXmlGZipB64"])
+        assert 'versao="1.02"' in evento_xml[:200]
+        validadores.validar(evento_xml)
+        with pytest.raises(SchemaInvalido):
+            validadores.validar(evento_xml.replace('versao="1.02"', 'versao="1.01"', 1))
+        models.EventosPostResponseSucesso.model_validate(corpo)
+        consulta = bancada.cliente.get(
+            f"{_BASE}/nfse/{chave}/eventos/{_TIPO_EVENTO_CANCELAMENTO}/1"
+        )
+        assert consulta.status_code == 200, consulta.text
+        assert codec.decodificar(consulta.json()["eventoXmlGZipB64"]) == evento_xml
+
+
+def test_registrar_evento_102_105102_com_chSubstituta_alfanumerica(
+    montar, emissor, validadores
+) -> None:
+    """``chSubstda`` só com letras: forma aceita, DV não forjado (AD-3)."""
+    with montar() as bancada:
+        chave = _emitir(bancada, _dps_102())["chaveAcesso"]
+        pedido = _pedido(
+            chave,
+            codigo=_TIPO_EVENTO_SUBSTITUICAO,
+            versao="1.02",
+            substituta=_CHAVE_ALFANUMERICA_102,
+        )
+        assinado = _assinar_com_emissor(pedido, emissor, _CONFIG_PEDIDO)
+        resposta = _post_evento(bancada, chave, assinado)
+        assert resposta.status_code == 201, resposta.text
+        corpo = resposta.json()
+        evento_xml = codec.decodificar(corpo["eventoXmlGZipB64"])
+        assert 'versao="1.02"' in evento_xml[:200]
+        assert f"<chSubstituta>{_CHAVE_ALFANUMERICA_102}</chSubstituta>" in evento_xml
+        validadores.validar(evento_xml)
+        models.EventosPostResponseSucesso.model_validate(corpo)
+
+
+def test_evento_102_chNFSe_com_letras_devolve_E1831(montar, emissor) -> None:
+    """Forma 1.02 aceita na rota, mas a referência inexistente nunca vira aceitação (AD-3/AD-4)."""
+    with montar() as bancada:
+        pedido = _pedido(_CHAVE_ALFANUMERICA_102, versao="1.02")
+        assinado = _assinar_com_emissor(pedido, emissor, _CONFIG_PEDIDO)
+        resposta = _post_evento(bancada, _CHAVE_ALFANUMERICA_102, assinado)
+        _conferir_rejeicao(resposta, 400, "E1831")
+        assert bancada.conexao.execute("SELECT COUNT(*) FROM evento").fetchone()[0] == 0
+
+
+def test_evento_102_sobrevive_ao_reabrir_o_banco(montar, emissor, validadores) -> None:
+    """A consulta reabre o SQLite e devolve o mesmo evento 1.02, com a versão preservada."""
+    with montar() as primeira:
+        chave = _emitir(primeira, _dps_102())["chaveAcesso"]
+        assinado = _assinar_com_emissor(
+            _pedido(chave, versao="1.02"), emissor, _CONFIG_PEDIDO
+        )
+        resposta = _post_evento(primeira, chave, assinado)
+        assert resposta.status_code == 201, resposta.text
+        evento_xml = codec.decodificar(resposta.json()["eventoXmlGZipB64"])
+    with montar() as segunda:
+        consulta = segunda.cliente.get(
+            f"{_BASE}/nfse/{chave}/eventos/{_TIPO_EVENTO_CANCELAMENTO}/1"
+        )
+        assert consulta.status_code == 200, consulta.text
+        reaberto = codec.decodificar(consulta.json()["eventoXmlGZipB64"])
+        assert reaberto == evento_xml
+        assert 'versao="1.02"' in reaberto[:200]
+        validadores.validar(reaberto)
