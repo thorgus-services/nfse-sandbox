@@ -84,9 +84,11 @@ curl -s "$BASE/contribuintes/DFe/{NSU}?lote=true"
 curl -s "$BASE/parametrizacao/3550308/convenio"
 ```
 
-Eventos suportados: **cancelamento `101101`** e **cancelamento por substituição**
-(gerado automaticamente quando a DPS traz `subst`). Demais tipos → erro documentado
-"não suportado".
+Eventos suportados: **cancelamento `101101`** e **cancelamento por substituição
+`105102`** — ambos registrados por `pedRegEvento` assinado (veja
+`examples/requests/cancelamento.json` e `substituicao.json`). A DPS com `subst` declara a
+substituição, mas o evento **não** é gerado automaticamente. Demais tipos → erro
+documentado "não suportado".
 
 ## Tabela de erros
 
