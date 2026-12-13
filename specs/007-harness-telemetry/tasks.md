@@ -4,7 +4,7 @@
 - **Design:** N/A
 
 ## Tasks
-- [ ] **T01:** Comando `telemetry` no cli.mjs — derivação, escrita em `.qwen/.env`, testes e sensor
+- [x] **T01:** Comando `telemetry` no cli.mjs — derivação, escrita em `.qwen/.env`, testes e sensor
   - **Files:** `.harness/cli.mjs`, `.harness/tests/telemetry.test.mjs` (novo), `.harness/config.json`
   - **Acceptance:**
     - Nova função `deriveTelemetry(overrides)` em `cli.mjs`: repo = basename de

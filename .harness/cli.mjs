@@ -14,6 +14,15 @@ const RULES_DIR = path.join(HARNESS_DIR, 'rules');
 const ACTIVE_PATH = path.join(STATE_DIR, 'active.json');
 const PROGRESS_PATH = path.join(STATE_DIR, 'progress.md');
 const LESSONS_PATH = path.join(HARNESS_DIR, 'lessons.md');
+const QWEN_ENV_PATH = path.join('.qwen', '.env');
+const PHASE_MAP = {
+  specify: 'spec',
+  design: 'design',
+  plan: 'plan',
+  implementation: 'execution',
+  retro: 'retro',
+  idle: 'ad-hoc',
+};
 
 function run(cmd) {
   console.log(`▶ Running: ${cmd}`);
@@ -115,6 +124,63 @@ function countCheckboxes(content) {
 function countTasks(tasksFilePath) {
   if (!fs.existsSync(tasksFilePath)) return { total: 0, done: 0, pending: 0 };
   return countCheckboxes(fs.readFileSync(tasksFilePath, 'utf8'));
+}
+
+function repoName() {
+  try {
+    return path.basename(getOutput('git rev-parse --show-toplevel'));
+  } catch {
+    return 'none';
+  }
+}
+
+function firstPendingTask(tasksFilePath) {
+  if (!fs.existsSync(tasksFilePath)) return 'none';
+  const match = fs.readFileSync(tasksFilePath, 'utf8').match(/^- \[ \] \*\*(T\d+):/m);
+  return match ? match[1] : 'none';
+}
+
+// OTel resource attribute values must not carry literal '%' ',' '=' (parser splits on them).
+function encodeAttrValue(value) {
+  return String(value).replace(/%/g, '%25').replace(/,/g, '%2C').replace(/=/g, '%3D');
+}
+
+function deriveTelemetry(overrides = {}) {
+  const active = loadActiveState();
+  const feature = active.activeFeatureDir ? path.basename(active.activeFeatureDir) : 'none';
+  const attrs = {
+    'sdd.repo': repoName(),
+    'sdd.milestone': active.milestone || 'standalone',
+    'sdd.feature': feature,
+    'sdd.phase': PHASE_MAP[active.phase] || 'ad-hoc',
+    'sdd.task': active.activeFeatureDir
+      ? firstPendingTask(path.join(active.activeFeatureDir, 'tasks.md'))
+      : 'none',
+  };
+  for (const key of ['milestone', 'feature', 'phase', 'task']) {
+    if (overrides[key]) attrs[`sdd.${key}`] = overrides[key];
+  }
+  return attrs;
+}
+
+function resourceAttributesLine(attrs) {
+  const pairs = Object.entries(attrs).map(([k, v]) => `${k}=${encodeAttrValue(v)}`);
+  return `OTEL_RESOURCE_ATTRIBUTES=${pairs.join(',')}`;
+}
+
+function writeQwenEnv(line) {
+  fs.mkdirSync(path.dirname(QWEN_ENV_PATH), { recursive: true });
+  const existing = fs.existsSync(QWEN_ENV_PATH) ? fs.readFileSync(QWEN_ENV_PATH, 'utf8') : '';
+  const lines = existing.split(/\r?\n/).filter((l) => !l.startsWith('OTEL_RESOURCE_ATTRIBUTES='));
+  while (lines.length > 0 && lines[lines.length - 1].trim() === '') lines.pop();
+  lines.push(line);
+  fs.writeFileSync(QWEN_ENV_PATH, `${lines.join('\n')}\n`, 'utf8');
+}
+
+function emitTelemetry(overrides = {}, { write = true } = {}) {
+  const line = resourceAttributesLine(deriveTelemetry(overrides));
+  if (write) writeQwenEnv(line);
+  console.log(line);
 }
 
 function readIndexContent(relPath) {
@@ -307,7 +373,20 @@ switch (command) {
     runChecks(stage);
     break;
   }
+  case 'telemetry': {
+    const overrides = {};
+    for (const key of ['phase', 'task', 'milestone', 'feature']) {
+      const arg = args.find((a) => a.startsWith(`--${key}=`));
+      if (arg) overrides[key] = arg.slice(key.length + 3);
+    }
+    const formatArg = args.find((a) => a.startsWith('--format='));
+    const write = !(formatArg && formatArg.split('=')[1] === 'env');
+    emitTelemetry(overrides, { write });
+    break;
+  }
   default:
-    console.log('Usage: node .harness/cli.mjs <init | status | check --stage=pre-commit|pre-push>');
+    console.log(
+      'Usage: node .harness/cli.mjs <init | status | check --stage=pre-commit|pre-push | telemetry [--format=env] [--phase=…] [--task=…] [--milestone=…] [--feature=…]>'
+    );
     process.exit(1);
 }

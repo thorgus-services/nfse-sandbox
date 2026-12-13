@@ -2,6 +2,7 @@
   "enforceStateOnCommit": true,
   "sensors": {
     "pre-commit": [
+      "node --test .harness/tests/",
       "uv run task lint",
       "uv run task typecheck",
       "uv run pytest tests/unit -q"
