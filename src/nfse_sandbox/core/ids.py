@@ -12,8 +12,11 @@ O leiaute é sempre entrada explícita: a forma da string não o identifica — 
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import Enum
+from types import MappingProxyType
+from typing import Final
 
 _LITERAL_CHAVE = "NFS"
 _LITERAL_ID_DPS = "DPS"
@@ -31,6 +34,13 @@ class Leiaute(Enum):
 
     V1_01 = "1.01"
     V1_02 = "1.02"
+
+
+# ``@versao`` do documento → leiaute de validação/forma da chave. ``1.00`` valida no pacote
+# 1.01 (design 005 §1.9). Fonte única da tradução, antes repetida em rules/use_cases/eventos/store.
+LEIAUTE_POR_VERSAO: Final[Mapping[str, Leiaute]] = MappingProxyType(
+    {"1.00": Leiaute.V1_01, "1.01": Leiaute.V1_01, "1.02": Leiaute.V1_02}
+)
 
 
 _FORMATOS_CHAVE = {

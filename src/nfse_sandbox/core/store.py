@@ -31,7 +31,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Final
 
-from nfse_sandbox.core.ids import Chave, IdDps, Leiaute
+from nfse_sandbox.core.ids import LEIAUTE_POR_VERSAO, Chave, IdDps, Leiaute
 from nfse_sandbox.core.ports import (
     RegistroDps,
     RegistroEvento,
@@ -78,12 +78,6 @@ CREATE TABLE IF NOT EXISTS nsu (
     valor INTEGER NOT NULL
 );
 """
-
-_LEIAUTE_POR_VERSAO: Final = {
-    "1.00": Leiaute.V1_01,
-    "1.01": Leiaute.V1_01,
-    "1.02": Leiaute.V1_02,
-}
 
 _SEL_NFSE: Final = (
     "SELECT chave, id_dps, versao, xml, dh_emissao, inscricao, nsu FROM nfse"
@@ -164,7 +158,7 @@ def _exigir_lote(inscricao: str, nsu_apos: int, limite: int) -> None:
 
 def _leiaute_da_versao(versao: str) -> Leiaute:
     try:
-        return _LEIAUTE_POR_VERSAO[versao]
+        return LEIAUTE_POR_VERSAO[versao]
     except KeyError:
         raise RegistroInvalido(
             "versao", f"armazenada desconhecida: {versao!r}"

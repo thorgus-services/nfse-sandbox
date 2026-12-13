@@ -3,7 +3,7 @@
 - **Milestone:** v1.0 — Simulador NFS-e Nacional
 - **SDD Phase:** implementation
 - **Progress:** 6/6 tasks completed
-- **Last Commit:** feat(009-eventos-102): documentacao do DV alfanumerico no fluxo de evento [T06]
+- **Last Commit:** refactor(core): centraliza LEIAUTE_POR_VERSAO em ids
 
 ## Immediate Next Step
 - Implementação completa: nenhuma task pendente em `tasks.md`. Push de `feat/009-eventos-102` e PR
@@ -68,5 +68,8 @@
 - Fora de escopo: wiring do autor automático do `105102` (`autor_evento_fiscal`/`Settings`/`app.py`);
   os outros 14 tipos do `choice`; reconciliação do catálogo `E####`; exemplos 1.02 no corpus; edição
   do contrato OpenAPI (o `chaveAcesso` já é `str` sem `pattern`).
+- Follow-up da revisão do PR #19: `_LEIAUTE_POR_VERSAO` estava repetido em `rules`, `use_cases`,
+  `eventos` e `store`; centralizado em `ids.LEIAUTE_POR_VERSAO` (`MappingProxyType`, fonte única). Os
+  quatro módulos importam de `ids`. Sem mudança de comportamento — 1145 testes + 40 exemplos verdes.
 - Antes do commit: `git add` os artefatos (`tasks.md`, `progress.md`, docs) e rodar
   `node .harness/cli.mjs check --stage=pre-commit`.
