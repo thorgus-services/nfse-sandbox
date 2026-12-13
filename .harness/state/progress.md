@@ -40,8 +40,18 @@
   collector 0.167.0; queue_batch é o substituto Beta, schema com bloco `batch:` aninhado);
   `resource_constant_labels.included` cobre ai_agent, service.name, sdd.repo/milestone/
   feature/phase/task e llm.provider. Smoke OTLP sintético confirmou as labels no Prometheus.
-- Dashboard Grafana v3: variáveis agent/model/repo/milestone/feature/phase/task/provider
+- Dashboard Grafana v4: variáveis agent/model/repo/milestone/feature/phase/task/provider
   (allValue ".*" para alcançar séries históricas sem labels sdd) + painéis por fase/task.
+  v4 corrige o erro PromQL "vector cannot contain metrics with the same labelset": os
+  seletores casavam os dois nomes de métrica (ai_agent|qwen_code) e, para sessões ativas
+  durante a correção do transform, o mesmo contador existia sob ambos os nomes com labels
+  idênticos; increase() remove __name__ → colisão de labelset. Seletores agora usam só o
+  nome canônico ai_observer_ai_agent_* (séries qwen_code legadas são artifact do smoke
+  pré-fix de hoje; fora deste repo, em ai-observer/grafana/provisioning).
+- Pós-review do PR #13 (follow-up): repoName() suprime o stderr do git fora de repo
+  (stdio ignore — antes vazava "fatal: not a git repository"); testes node limpam os
+  fixtures temporários (t.after + rmSync) e checam stderr vazio no cenário idle; README
+  nota que overrides ad-hoc não sobrevivem a status/check posteriores.
 - Qwen Code carrega `.qwen/.env` do repo no startup (workspace confiável); OTEL_RESOURCE_ATTRIBUTES
   é mesclado no Resource de metrics/spans/logs; settings.resourceAttributes vence por chave.
 - Atributos OTel são fixos no start do processo: `/clear` NÃO refresca; relaunch por task.

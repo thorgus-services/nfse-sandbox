@@ -78,7 +78,9 @@ mantido à mão.
 | Feature parte de um Marco | `<repo>` | `<marco>` | `<NNN-slug>` | execution | T02 |
 
 PR review avulso: `node .harness/cli.mjs telemetry --phase=pr-review --task=pr-142` antes
-de lançar o CLI (ou relançar em seguida).
+de lançar o CLI (ou relançar em seguida). O override não sobrevive a `status`/`check`
+posteriores (regeneram o arquivo a partir do estado derivado); a sessão em curso não é
+afetada — o Resource é fixo no start e o proxy deixa `phase=pr-review` passar.
 
 ### Disciplina de relaunch (importante)
 Atributos de recurso OTel são **fixos no start do processo**. `/clear` limpa o contexto mas

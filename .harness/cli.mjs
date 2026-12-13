@@ -128,7 +128,11 @@ function countTasks(tasksFilePath) {
 
 function repoName() {
   try {
-    return path.basename(getOutput('git rev-parse --show-toplevel'));
+    const toplevel = execSync('git rev-parse --show-toplevel', {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+    return path.basename(toplevel);
   } catch {
     return 'none';
   }
