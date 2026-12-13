@@ -8,6 +8,8 @@
 - No `QWEN.md`/`CLAUDE.md` aliases at root: agents read `AGENTS.md` natively; `cli.mjs init` must not recreate them.
 - Embed signed XML by copying the original text (minus the `<?xml …?>` declaration), never by re-serializing with `xml.etree`: reparsing changes prefixes/attribute order and breaks the client's `ds:Signature`.
 - In `api/models.py`, a pydantic field named like a module-level `Literal` alias shadows it in the class namespace and crashes at import; annotate with a private alias (`_EventoAdn = TipoEvento`) while keeping the contract casing on the field. Feeding a core `str` DTO into a `Literal` field is a `ty` error — build a plain dict and call `Model.model_validate(...)` instead of `cast`.
+- Keep shared version→layout maps as a single source in `ids` (`LEIAUTE_POR_VERSAO`, `MappingProxyType`) and import them from `rules`/`use_cases`/`eventos`/`store` — a review caught 4 duplicate copies of the same map across pure core modules.
+- Pure assemblers (e.g. `construir_evento`) check key shape only (`Chave.cabe_no_leiaute`) and never re-verify DV — DV lives upstream in the use case (`_chave_de_rota` → `E1263`, `parse_substituida` → `E0042`); re-checking duplicates work and breaks the documented 'builder only sees form' invariant.
 
 ## Git & Workflow
 - `main` on `origin` is protected (direct push rejected). Never commit or push to `main`: create the feature branch `<type>/<NNN-slug>` at `spec` time and open a Pull Request against `main` once all feature tasks are verified.
@@ -48,3 +50,4 @@
 - Identity strategies that infer the actor from the payload need a fallback for bodyless routes (e.g. the configured emitter in `--no-mtls`), or GET/HEAD always answers 401/403.
 - A layout that is validated but not generated (1.02) must be rejected explicitly with a descriptive 400 and no forged code, and contract descriptions must state the generated layout (1.01).
 - In the mounted app a `subst` DPS does **not** auto-generate the `105102` cancellation-by-substitution event: `EmitirNfse._conferir_substituicao` returns `None` unless `Operacao.autor_evento_fiscal` is set, and the composition root (`app.py::_operacao`) never passes it (`Settings` has no field). Exercise `105102` by sending a signed `pedRegEvento`; wiring the author is its own cycle — never patch core in a generator/script task.
+- An alphanumeric 1.02 key regex also matches the numeric 1.01 form, so route-key parsing must test the numeric/strict (1.01) branch first — regex overlap does not disambiguate, and branch order is what preserves original 1.01 semantics.
