@@ -1,4 +1,4 @@
-"""Builder do ``evento`` (leiaute 1.01/1.00) a partir do ``pedRegEvento`` — stdlib puro.
+"""Builder do ``evento`` (leiautes 1.00/1.01/1.02) a partir do ``pedRegEvento`` — stdlib puro.
 
 O módulo monta o documento ``evento`` (``infEvento`` + o ``pedRegEvento`` recebido embutido)
 que ``core/use_cases.py`` assina em seguida com o adaptador injetado: aqui não entram
@@ -41,9 +41,10 @@ Decisões de simulação (onde a norma não fixa, o código decide e registra on
   suportado", então a exceção é deliberadamente **sem** ``codigo`` e a borda devolve a mensagem
   descritiva — nunca se forja um código.
 - **O ``@versao`` tem uma única fonte: o documento de entrada.** O ``evento`` herda o literal do
-  ``pedRegEvento`` (``1.00``→``1.00``, ``1.01``→``1.01``) e :func:`construir_pedido_substituicao`
-  herda o da DPS; ``1.02`` levanta :class:`LeiauteEventoNaoSuportado` **sem rebaixar**
-  (design 005 §1.9 — o pacote 1.02 só aceita ``versao="1.02"``, que o simulador não gera).
+  ``pedRegEvento`` (``1.00``, ``1.01``, ``1.02``) e :func:`construir_pedido_substituicao` herda o
+  da DPS; ``_LEIAUTE_POR_VERSAO`` traduz o literal no leiaute da chave (``1.00``/``1.01`` →
+  ``V1_01``, ``1.02`` → ``V1_02``) e versão ausente/desconhecida levanta
+  :class:`LeiauteEventoNaoSuportado` **sem rebaixar** (design 009, AD-1).
 - **O ``pedRegEvento`` é embutido como recebido.** ``xml.etree`` regravaria prefixos e ordem de
   atributos, o que quebraria a ``ds:Signature`` do autor sobre ``infPedReg`` (obrigatória para
   ``101101`` — Anexo II, `TIPO EVENTOS DE NFSe`!H2); entra como texto literal, só sem a declaração
@@ -76,13 +77,18 @@ import re
 import xml.etree.ElementTree as ElementTree
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Final
+from types import MappingProxyType
+from typing import Final, Mapping
 from xml.sax.saxutils import escape
 
 from nfse_sandbox.core.ids import Chave, Leiaute
 
 _NAMESPACE: Final = "http://www.sped.fazenda.gov.br/nfse"
-_VERSOES_DE_EVENTO: Final = frozenset({"1.00", "1.01"})
+_VERSOES_DE_EVENTO: Final = frozenset({"1.00", "1.01", "1.02"})
+_LEIAUTE_POR_VERSAO: Final[Mapping[str, Leiaute]] = MappingProxyType(
+    {"1.00": Leiaute.V1_01, "1.01": Leiaute.V1_01, "1.02": Leiaute.V1_02}
+)
+# Ainda usado pelo caminho da DPS com ``subst``; a T03 o substitui por _LEIAUTE_POR_VERSAO.
 _LEIAUTE_DE_EVENTO: Final = Leiaute.V1_01
 _AMBIENTE_SEFIN: Final = "2"
 _AMBIENTES_GERADORES: Final = frozenset({"1", "2", "3"})
@@ -112,7 +118,7 @@ _SO_DIGITOS: Final = re.compile(r"[0-9]+")
 
 
 class LeiauteEventoNaoSuportado(ValueError):
-    """O ``@versao`` de entrada não é um leiaute que o simulador gera (``1.02`` ou ausente)."""
+    """O ``@versao`` de entrada não é um leiaute que o simulador gera (ausente, ``1.03``…)."""
 
     def __init__(self, versao: str) -> None:
         self.versao = versao
@@ -270,9 +276,10 @@ def construir_evento(pedido_xml: str, infos: InfosEvento) -> str:
     """
     raiz = _raiz_do_pedido(pedido_xml)
     versao = _versao_de_evento(raiz)
+    leiaute = _LEIAUTE_POR_VERSAO[versao]
     inf = _filho_obrigatorio(raiz, "infPedReg")
     codigo = _codigo_do_evento(inf)
-    chave = _conferir_evento(inf, codigo)
+    chave = _conferir_evento(inf, codigo, leiaute)
     sequencial = _sequencial_formatado(infos.num_seq_evento)
     conteudo = (
         _folha("verAplic", infos.ver_aplic)
@@ -343,18 +350,20 @@ def _codigo_do_evento(inf: ElementTree.Element) -> str:
     raise PedidoIncompativel("nenhum elemento e<6 dígitos> do choice")
 
 
-def _conferir_evento(inf: ElementTree.Element, codigo: str) -> str:
+def _conferir_evento(inf: ElementTree.Element, codigo: str, leiaute: Leiaute) -> str:
     """Confere ``chNFSe`` — e a ``chSubstituta`` do grupo ``e105102`` — e devolve as 50 posições."""
     chave = _texto_obrigatorio(inf, "chNFSe")
-    if not _cabe_em_TSChaveNFSe(chave):
+    if not Chave.cabe_no_leiaute(chave, leiaute):
         raise PedidoIncompativel(
-            f"chNFSe com {len(chave)} posições (TSChaveNFSe exige {_LARGURA_CHAVE} numéricas)"
+            f"chNFSe com {len(chave)} posições fora de TSChaveNFSe no leiaute {leiaute.value}"
         )
     if codigo == _EVENTO_SUBSTITUICAO:
         grupo = _filho_obrigatorio(inf, f"e{_EVENTO_SUBSTITUICAO}")
         substituta = _texto_obrigatorio(grupo, _CAMPO_SUBSTITUTA)
-        if not _cabe_em_TSChaveNFSe(substituta):
-            raise PedidoIncompativel(f"{_CAMPO_SUBSTITUTA} fora de TSChaveNFSe")
+        if not Chave.cabe_no_leiaute(substituta, leiaute):
+            raise PedidoIncompativel(
+                f"{_CAMPO_SUBSTITUTA} fora de TSChaveNFSe no leiaute {leiaute.value}"
+            )
     return chave
 
 

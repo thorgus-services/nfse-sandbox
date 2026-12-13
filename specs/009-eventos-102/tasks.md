@@ -22,7 +22,7 @@ explícita (`@versao` do documento); nada rebaixa 1.02 a 1.01 nem forja `E####`/
     predicado **não** confere DV (chave numérica com DV trocado continua `True` por forma). `ruff
     check`/`ruff format --check` limpos.
 
-- [ ] **T02:** Segundo caminho de geração em `construir_evento` (AD-1 + AD-2)
+- [x] **T02:** Segundo caminho de geração em `construir_evento` (AD-1 + AD-2)
   - **Files:** `src/nfse_sandbox/core/eventos.py`, `tests/unit/core/test_eventos.py`
   - **Acceptance:** Em `core/eventos.py`: trocar `_VERSOES_DE_EVENTO` para
     `frozenset({"1.00", "1.01", "1.02"})` e substituir a constante `_LEIAUTE_DE_EVENTO` por um mapa
