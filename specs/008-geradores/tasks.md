@@ -32,7 +32,7 @@
     dos nomes com `__main__.py`; sem servidor HTTP vivo). `ruff format` nos tocados;
     `uv run task check` verde; marcar `slow` só se medição mostrar >1 s por teste (design §4).
 
-- [ ] **T02:** `scripts/gen_examples.py` — bancada efêmera + emissões #1–#3 (1.01)
+- [x] **T02:** `scripts/gen_examples.py` — bancada efêmera + emissões #1–#3 (1.01)
   - **Files:** `scripts/gen_examples.py`, `tests/integration/scripts/test_gen_examples.py`
   - **Acceptance:** TDD: teste de integração primeiro. Script sem argumentos obrigatórios;
     flag opcional `--out` (default `<raiz>/examples`, raiz = `Path(__file__).resolve().parents[1]`)
