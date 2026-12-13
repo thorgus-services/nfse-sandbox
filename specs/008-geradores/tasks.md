@@ -103,7 +103,7 @@
     com o corpo no stderr e nada gravado (bancada em processo com transporte falso). Nunca
     comparar bytes de assinatura/timestamps. `ruff format`; `uv run task check` verde.
 
-- [ ] **T04:** DPS 1.02 numérica #5 + variante sem assinatura #6 (E0717 × aceite)
+- [x] **T04:** DPS 1.02 numérica #5 + variante sem assinatura #6 (E0717 × aceite)
   - **Files:** `scripts/gen_examples.py`, `tests/integration/scripts/test_gen_examples.py`
   - **Acceptance:** #5 `dps-102-numerica.xml` (`nDPS=500`, série `1`, mesmo emitente
     `11222333000181`/município `3550308`/datas fixas): `versao="1.02"`, CNPJ/chave **somente

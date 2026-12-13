@@ -8,12 +8,15 @@ do repositório é lido ou escrito.
 
 A sequência de emissão é fixa (AD-3: emitente único ``11222333000181``, município ``3550308``,
 ``nDPS`` distintos) e as datas são fixas no passado (AD-5), o que torna os ``requests/*.json``
-replayáveis numa instância nova. Os dois eventos do corpus — o ``105102`` da substituição e o
-``101101`` do cancelamento — são **pedidos** por ``pedRegEvento`` assinado: a emissão de uma DPS
-com ``subst`` não gera o ``105102`` sozinha porque ``EmitirNfse._conferir_substituicao`` só liga
-esse fluxo quando ``Operacao.autor_evento_fiscal`` está configurado, e o composition root não o
-configura (``config.Settings`` não tem o campo). Qualquer resposta fora do esperado aborta com o
-corpo no stderr e exit 1 — sem retry e sem fallback.
+replayáveis numa instância nova. O corpus cobre os dois leiautes — quatro DPS 1.01, uma DPS 1.02
+numérica (AD-3 do baseline: o CNPJ alfanumérico não tem DV escrito e é rejeitado na emissão) e a
+variante de Emissor Web (DPS 1.01 **sem** ``ds:Signature``, commitada só como DPS — AD-4).
+Os dois eventos do corpus — o ``105102`` da substituição e o ``101101`` do cancelamento — são
+**pedidos** por ``pedRegEvento`` assinado: a emissão de uma DPS com ``subst`` não gera o ``105102``
+sozinha porque ``EmitirNfse._conferir_substituicao`` só liga esse fluxo quando
+``Operacao.autor_evento_fiscal`` está configurado, e o composition root não o configura
+(``config.Settings`` não tem o campo). Qualquer resposta fora do esperado aborta com o corpo no
+stderr e exit 1 — sem retry e sem fallback.
 
 Uso: ``uv run scripts/gen_examples.py`` (ou ``--out <dir>`` para um diretório alternativo).
 """
@@ -56,6 +59,7 @@ _LITERAL_CHAVE: Final = "NFS"
 
 _NAMESPACE: Final = "http://www.sped.fazenda.gov.br/nfse"
 _VERSAO_DPS: Final = "1.01"
+_VERSAO_DPS_102: Final = "1.02"
 _CNPJ: Final = "11222333000181"
 _CPF_TOMADOR: Final = "12345678909"
 _MUNICIPIO: Final = "3550308"
@@ -86,6 +90,15 @@ _DHEVENTO_PEDIDO: Final = "2026-12-02T09:00:00-03:00"
 _LITERAL_ID_PEDIDO: Final = "PRE"
 _CAMPO_DO_EVENTO: Final = "eventoXmlGZipB64"
 _CAMPO_DO_PEDIDO: Final = "pedidoRegistroEventoXmlGZipB64"
+
+# Os dois cenários sem NFS-e: a DPS 1.02 numérica (#5) e a variante Emissor Web (#6).
+_NUMERO_102: Final = 500
+_NUMERO_SEM_ASSINATURA: Final = 100
+_DPS_SEM_ASSINATURA: Final = "dps-101-sem-assinatura.xml"
+_IBSCBS: Final = (
+    "<IBSCBS><valores><trib><CST>000</CST>"
+    "<cClassTrib>000000</cClassTrib></trib></valores></IBSCBS>"
+)
 
 # O autor do pedido de evento é localizado em ``infPedReg``, não no ``prest`` da DPS.
 _CONFIG_DSIG_PEDIDO: Final = replace(
@@ -187,6 +200,38 @@ def _substituicao(emitidas: Mapping[str, str]) -> str:
     return _dps(_Conteudo(400, substituida=emitidas["regime-normal"]))
 
 
+def _numerica_102(_emitidas: Mapping[str, str]) -> str:
+    """#5 — DPS 1.02 numérica: ``finNFSe``/``indDest`` exigidos e ``IBSCBS`` declarado.
+
+    O CNPJ é o numérico do AD-3 (o alfanumérico não tem regra de DV escrita e é rejeitado na
+    emissão); o ``IBSCBS`` mínimo é preservado pela DPS embutida na NFS-e 1.02.
+    """
+    return (
+        f'<DPS xmlns="{_NAMESPACE}" versao="{_VERSAO_DPS_102}">'
+        f'<infDPS Id="{_id_dps(_NUMERO_102)}">'
+        "<tpAmb>2</tpAmb>"
+        f"<dhEmi>{_DHEMI}</dhEmi>"
+        f"<verAplic>{_VER_APLIC_DPS}</verAplic>"
+        f"<serie>{_SERIE}</serie>"
+        f"<nDPS>{_NUMERO_102}</nDPS>"
+        f"<dCompet>{_DCOMPETENCIA}</dCompet>"
+        "<tpEmit>1</tpEmit>"
+        "<finNFSe>0</finNFSe>"
+        f"<cLocEmi>{_MUNICIPIO}</cLocEmi>"
+        f"<prest><CNPJ>{_CNPJ}</CNPJ><regTrib>"
+        "<opSimpNac>1</opSimpNac><regEspTrib>0</regEspTrib>"
+        "</regTrib></prest>"
+        "<indDest>0</indDest>"
+        f"<serv><locPrest><cLocPrestacao>{_MUNICIPIO}</cLocPrestacao></locPrest>"
+        f"<cServ><cTribNac>{_CODIGO_SERVICO}</cTribNac>"
+        f"<xDescServ>{_DESCRICAO_SERVICO}</xDescServ></cServ></serv>"
+        f"<valores><vServPrest><vServ>{_VALOR_SERVICO}</vServ></vServPrest>"
+        f"{_tributos(None)}</valores>"
+        f"{_IBSCBS}"
+        "</infDPS></DPS>"
+    )
+
+
 def _pedido(codigo: str, chave: str, grupo: str) -> str:
     """``pedRegEvento`` 1.01: ``infPedReg/@Id`` = ``PRE`` + chave(50) + código(6) (Anexo II)."""
     return (
@@ -271,6 +316,14 @@ _EMISSOES: Final = (
         "emissao-substituicao.json",
         _substituicao,
     ),
+    _Emissao(
+        "numerica-102",
+        ids.Leiaute.V1_02,
+        "dps-102-numerica.xml",
+        "nfse-102-numerica.xml",
+        "emissao-102.json",
+        _numerica_102,
+    ),
 )
 
 
@@ -317,10 +370,11 @@ class _Gerador:
     saida: Path
 
     def executar(self) -> None:
-        """A sequência fixa de emissões (AD-3) e, depois delas, os dois eventos do corpus."""
+        """A sequência fixa de emissões (AD-3), a variante Emissor Web e os dois eventos."""
         emitidas: dict[str, str] = {}
         for emissao in _EMISSOES:
             emitidas[emissao.rotulo] = self.emitir(emissao, emitidas)
+        self.publicar_sem_assinatura()
         for evento in _EVENTOS:
             self.registrar(evento, emitidas)
 
@@ -359,6 +413,12 @@ class _Gerador:
         self._gravar("eventos", evento.pedido, pedido)
         self._gravar("eventos", evento.evento, self._evento(corpo))
         self._gravar("requests", evento.request, _json({_CAMPO_DO_PEDIDO: payload}))
+
+    def publicar_sem_assinatura(self) -> None:
+        """AD-4: a variante de Emissor Web é DPS-only — sem NFS-e e sem request JSON."""
+        dps = _dps(_Conteudo(_NUMERO_SEM_ASSINATURA))
+        self.validadores.validar(dps)
+        self._gravar("dps", _DPS_SEM_ASSINATURA, dps)
 
     def _evento(self, corpo: Mapping[str, str]) -> str:
         """O ``eventoXmlGZipB64`` da resposta, decodificado e conferido no XSD do leiaute."""

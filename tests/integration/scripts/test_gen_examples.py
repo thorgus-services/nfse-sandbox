@@ -32,11 +32,13 @@ from fastapi.responses import JSONResponse
 from fastapi.testclient import TestClient
 from httpx import Response
 
+from nfse_sandbox.app import create_app
 from nfse_sandbox.certs.generate import (
     ConfiguracaoCertificado,
     MaterialCertificado,
     gerar_autoridade_certificadora,
 )
+from nfse_sandbox.config import Settings
 from nfse_sandbox.core import codec, ids
 from nfse_sandbox.core.xsd import ValidadoresXml, carregar_validadores
 
@@ -87,11 +89,22 @@ _EMISSOES: Final = (
         "nfse-101-substituicao.xml",
         "emissao-substituicao.json",
     ),
+    (500, "dps-102-numerica.xml", "nfse-102-numerica.xml", "emissao-102.json"),
 )
 _DPS: Final = tuple(e[1] for e in _EMISSOES)
 _NFSE: Final = tuple(e[2] for e in _EMISSOES)
 _REQUESTS_DE_EMISSAO: Final = tuple(e[3] for e in _EMISSOES)
 _PARES_DE_EMISSAO: Final = tuple((d, r) for _, d, _, r in _EMISSOES)
+_DPS_101: Final = _DPS[:4]
+_NFSE_101: Final = _NFSE[:4]
+_DPS_102: Final = _DPS[4]
+_NFSE_102: Final = _NFSE[4]
+_DPS_SEM_ASSINATURA: Final = "dps-101-sem-assinatura.xml"
+_TODAS_AS_DPS: Final = (*_DPS, _DPS_SEM_ASSINATURA)
+_NFSE_COM_VERSAO: Final = tuple((n, "1.01") for n in _NFSE_101) + ((_NFSE_102, "1.02"),)
+_NFSE_COM_LEIAUTE: Final = tuple((n, ids.Leiaute.V1_01) for n in _NFSE_101) + (
+    (_NFSE_102, ids.Leiaute.V1_02),
+)
 
 # Eventos: (código, pedido em eventos/, evento em eventos/, request).
 _EVENTOS: Final = (
@@ -148,7 +161,7 @@ def _arvore(saida: Path) -> list[list[str]]:
 
 def _esperado() -> list[list[str]]:
     return [
-        sorted(_DPS),
+        sorted(_TODAS_AS_DPS),
         sorted((*_PEDIDOS, *_EVENTOS_XML)),
         sorted(_NFSE),
         sorted((*_REQUESTS_DE_EMISSAO, *_REQUESTS_DE_EVENTO)),
@@ -225,13 +238,39 @@ def test_gen_examples_nao_escreve_no_diretorio_de_trabalho(gerado: _Execucao) ->
 
 
 # ------------------------------------------------------------------------------- DPSs 1.01
-@pytest.mark.parametrize("arquivo", _DPS)
-def test_cada_dps_e_assinada_e_valida_no_xsd_101(
+@pytest.mark.parametrize("arquivo", _DPS_101)
+def test_cada_dps_101_e_assinada_e_valida_no_xsd_101(
     gerado: _Execucao, validadores: ValidadoresXml, arquivo: str
 ) -> None:
     xml = _ler(gerado.saida, "dps", arquivo)
     assert _assinado(xml)
     validadores.validar(xml)
+
+
+def test_dps_102_e_assinada_e_valida_so_no_pacote_102(
+    gerado: _Execucao, validadores: ValidadoresXml
+) -> None:
+    """A 1.02 numérica traz o que o pacote novo exige: ``finNFSe``/``indDest``/``IBSCBS``."""
+    xml = _ler(gerado.saida, "dps", _DPS_102)
+    assert _assinado(xml)
+    validadores.validar(xml)
+    assert _atributo(xml, "versao") == "1.02"
+    assert _texto(xml, "infDPS", "finNFSe") == "0"
+    assert _texto(xml, "infDPS", "indDest") == "0"
+    assert _elemento(xml, "infDPS", "IBSCBS", "valores", "trib", "CST") is not None
+
+
+def test_dps_sem_assinatura_e_variante_101_sem_ds_signature(
+    gerado: _Execucao, validadores: ValidadoresXml
+) -> None:
+    """AD-4: o cenário Emissor Web é a DPS da #1 sem ``ds:Signature`` (DPS-only)."""
+    xml = _ler(gerado.saida, "dps", _DPS_SEM_ASSINATURA)
+    assert not _assinado(xml)
+    validadores.validar(xml)
+    assert _atributo(xml, "versao") == "1.01"
+    assert (
+        _atributo(xml, "Id", "infDPS") == f"DPS{_MUNICIPIO}2{_CNPJ}{_SERIE}{100:015d}"
+    )
 
 
 @pytest.mark.parametrize(("numero", "arquivo"), [(n, d) for n, d, _, _ in _EMISSOES])
@@ -245,7 +284,7 @@ def test_cada_dps_tem_o_id_da_concatenacao_oficial(
     assert _texto(xml, "infDPS", "nDPS") == str(numero)
 
 
-@pytest.mark.parametrize("arquivo", _DPS)
+@pytest.mark.parametrize("arquivo", _TODAS_AS_DPS)
 def test_cada_dps_fixa_emitente_municipio_datas_e_ambiente(
     gerado: _Execucao, arquivo: str
 ) -> None:
@@ -292,22 +331,22 @@ def test_dps_de_substituicao_declara_o_motivo_do_evento(gerado: _Execucao) -> No
 
 
 # ------------------------------------------------------------------------------------- NF-e
-@pytest.mark.parametrize("arquivo", _NFSE)
+@pytest.mark.parametrize(("arquivo", "versao"), _NFSE_COM_VERSAO)
 def test_cada_nfse_valida_no_xsd_e_herda_a_versao(
-    gerado: _Execucao, validadores: ValidadoresXml, arquivo: str
+    gerado: _Execucao, validadores: ValidadoresXml, arquivo: str, versao: str
 ) -> None:
     xml = _ler(gerado.saida, "nfse", arquivo)
     validadores.validar(xml)
     assert _raiz(xml).tag == f"{_NS}NFSe"
-    assert _atributo(xml, "versao") == "1.01"
+    assert _atributo(xml, "versao") == versao
 
 
-@pytest.mark.parametrize("arquivo", _NFSE)
+@pytest.mark.parametrize(("arquivo", "leiaute"), _NFSE_COM_LEIAUTE)
 def test_id_da_nfse_e_chave_com_dv_conferido_pelo_core(
-    gerado: _Execucao, arquivo: str
+    gerado: _Execucao, arquivo: str, leiaute: ids.Leiaute
 ) -> None:
     chave = ids.Chave.parse(
-        _chave_da_nfse(_ler(gerado.saida, "nfse", arquivo)), ids.Leiaute.V1_01
+        _chave_da_nfse(_ler(gerado.saida, "nfse", arquivo)), leiaute
     )
     assert chave.dv_verificado
     assert chave.municipio == _MUNICIPIO
@@ -585,6 +624,59 @@ def test_resposta_fora_do_contrato_aborta_com_exit_um_sem_corpus_parcial(
     assert "esperava 201, veio 400" in erro
     assert "E0014" in erro
     assert not saida.exists()
+
+
+# ------------------------------------------------------------------------ emissor web
+def _dps_sem_assinatura(script: ModuleType) -> str:
+    """A DPS da #1 sem assinatura — o mesmo conteúdo de `dps-101-sem-assinatura.xml`."""
+    return script._dps(script._Conteudo(100))
+
+
+@contextmanager
+def _bancada_do_aceite(
+    script: ModuleType, base: Path, *, aceita: bool
+) -> Generator[TestClient]:
+    """`create_app` real com o aceite de DPS sem assinatura ligado/desligado (AD-4)."""
+    certs_dir = base / "certs"
+    certs_dir.mkdir(parents=True)
+    script._certs_efimeros(certs_dir)
+    settings = Settings(
+        porta=8000,
+        db_path=base / "simulador.db",
+        certs_dir=certs_dir,
+        xsd_dir_101=_DIR_101,
+        xsd_dir_102=_DIR_102,
+        modo_mtls=False,
+        aceita_dps_sem_assinatura=aceita,
+        versao_aplicativo="simulador-1.0",
+    )
+    with TestClient(create_app(settings)) as cliente:
+        yield cliente
+
+
+def test_emissao_sem_assinatura_devolve_e0717_com_o_aceite_desligado(
+    script: ModuleType, tmp_path: Path
+) -> None:
+    with _bancada_do_aceite(script, tmp_path / "recusa", aceita=False) as cliente:
+        resposta = cliente.post(
+            f"{_BASE_SEFIN}/nfse",
+            json={"dpsXmlGZipB64": codec.codificar(_dps_sem_assinatura(script))},
+        )
+    assert resposta.status_code == 400
+    assert [erro["codigo"] for erro in resposta.json()["erros"]] == ["E0717"]
+
+
+def test_emissao_sem_assinatura_e_aceita_com_o_aceite_ligado(
+    script: ModuleType, tmp_path: Path
+) -> None:
+    with _bancada_do_aceite(script, tmp_path / "aceite", aceita=True) as cliente:
+        resposta = cliente.post(
+            f"{_BASE_SEFIN}/nfse",
+            json={"dpsXmlGZipB64": codec.codificar(_dps_sem_assinatura(script))},
+        )
+    assert resposta.status_code == 201
+    chave = f"{_LITERAL_CHAVE}{resposta.json()['chaveAcesso']}"
+    assert ids.Chave.parse(chave, ids.Leiaute.V1_01).dv_verificado
 
 
 # ------------------------------------------------------------------------------ idempotência
