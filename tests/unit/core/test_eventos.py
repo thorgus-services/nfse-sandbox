@@ -654,6 +654,53 @@ def test_pedido_de_substituicao_herda_o_versao_da_dps(versao: str) -> None:
     assert _raiz(_pedido_autorado(_dps(versao=versao))).get("versao") == versao
 
 
+def test_pedido_de_substituicao_herda_o_versao_102_da_dps() -> None:
+    """A DPS 1.02 não é rebaixada: o pedido autorado sai com o literal ``1.02`` (AD-1)."""
+    pedido = _pedido_autorado(
+        _dps(versao="1.02"), chave_substituta=Chave(_CHAVE_102, Leiaute.V1_02)
+    )
+    assert _raiz(pedido).get("versao") == "1.02"
+
+
+@pytest.mark.parametrize(
+    ("versao", "substituta"),
+    [
+        ("1.01", Chave(_CHAVE_102, Leiaute.V1_02)),
+        ("1.02", Chave(_CHAVE_SUBSTITUTA, Leiaute.V1_01)),
+    ],
+)
+def test_construir_pedido_exige_substituta_do_leiaute_da_dps(
+    versao: str, substituta: Chave
+) -> None:
+    """AD-5: a substituta é a NFS-e recém-emitida pela mesma DPS — leiautes têm de casar."""
+    with pytest.raises(DpsInaptaParaSubstituicao) as erro:
+        _pedido_autorado(_dps(versao=versao), chave_substituta=substituta)
+    assert not hasattr(erro.value, "codigo")
+
+
+def test_pedido_de_substituicao_102_copia_a_chSubstda_alfanumerica() -> None:
+    pedido = _pedido_autorado(
+        _dps(versao="1.02", substituindo=_CHAVE_102_POSICOES),
+        chave_substituta=Chave(_CHAVE_102, Leiaute.V1_02),
+    )
+    inf = _bloco(_raiz(pedido), "infPedReg")
+    assert _campo(inf, "chNFSe") == _CHAVE_102_POSICOES
+    assert _campo(_bloco(inf, "e105102"), "chSubstituta") == _CHAVE_102_POSICOES
+
+
+@pytest.mark.parametrize("substituindo", _CHAVE_COM_DV_TROCADO)
+def test_construir_pedido_102_confere_o_dv_da_substituida_numerica(
+    substituindo: str,
+) -> None:
+    """1.02 numérica é verificável: DV trocado segue ``E0042`` (o letras é que é lacuna)."""
+    with pytest.raises(ChaveSubstituidaInvalida) as erro:
+        _pedido_autorado(
+            _dps(versao="1.02", substituindo=substituindo),
+            chave_substituta=Chave(_CHAVE_102, Leiaute.V1_02),
+        )
+    assert erro.value.codigo == "E0042"
+
+
 @pytest.mark.parametrize(
     ("dps", "esperado"),
     [
@@ -764,10 +811,10 @@ def test_infos_substituicao_exigem_tipos_do_leiaute(
         _substituicao(**{campo: valor})
 
 
-def test_infos_substituicao_recusam_chave_de_outro_leiaute() -> None:
-    """Evento 1.01 não referencia chave 1.02 (``docs/baseline.md`` §3.1)."""
-    with pytest.raises(DpsInaptaParaSubstituicao):
-        _substituicao(chave_substituta=Chave(_CHAVE_102, Leiaute.V1_02))
+def test_infos_substituicao_aceitam_chave_102_na_construcao() -> None:
+    """AD-5: a entrada aceita os dois leiautes; a coerência é do builder, não da construção."""
+    infos = _substituicao(chave_substituta=Chave(_CHAVE_102, Leiaute.V1_02))
+    assert infos.chave_substituta.leiaute is Leiaute.V1_02
 
 
 def test_mesmas_infos_autorizam_o_pedido_e_montam_o_evento() -> None:
