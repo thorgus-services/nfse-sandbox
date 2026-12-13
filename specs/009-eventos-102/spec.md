@@ -17,22 +17,32 @@ regra ausente nas fontes oficiais.
     1.02 inteiro, herdando a versão do `pedRegEvento`. O caminho 1.01/1.00 permanece inalterado
     (1.00 segue gerando como 1.01, como fixado no baseline). O leiaute é **entrada explícita**
     (o `@versao` do documento), nunca inferido da forma da string.
-  - **Chaves alfanuméricas no fluxo de evento**: `chNFSe`, `chSubstituta` e `chSubstda` são as 50
-    posições **sem** o literal `NFS`; em 1.02 admitem letras (CNPJ tipo C + Cód.Aleat. alfanumérico),
-    conforme `TSChaveNFSe` 1.02 (`[0-9]{9}[0-9A-Z]{14}[0-9]{22}[0-9A-Z]{4}[0-9]`). A conferência
-    deixa de ser o teste numérico `_cabe_em_TSChaveNFSe` e passa a usar `ids.Chave` com o leiaute do
-    documento (que já aceita o formato 1.02). O caminho 1.01 continua estritamente numérico.
+  - **Formato de chave alfanumérico no fluxo de evento**: `chNFSe`, `chSubstituta` e `chSubstda`
+    são as 50 posições **sem** o literal `NFS`; em 1.02 admitem letras (CNPJ tipo C + Cód.Aleat.
+    alfanumérico), conforme `TSChaveNFSe` 1.02 (`[0-9]{9}[0-9A-Z]{14}[0-9]{22}[0-9A-Z]{4}[0-9]`).
+    A conferência de **forma** deixa de ser o teste numérico `_cabe_em_TSChaveNFSe` e passa a usar
+    `ids.Chave` com o leiaute do documento (que já aceita o formato 1.02), para não rejeitar um
+    documento 1.02 válido com o erro errado. O caminho 1.01 continua estritamente numérico.
+    **Isto é aceitação de forma, não de referência:** o simulador só gera NFS-e 1.02 **numéricas**
+    (AD-3 rejeita a emissão com letras — ver DV abaixo), então uma `chNFSe` com letras referencia
+    uma NFS-e que não existe no store → `E1831`, nunca uma aceitação forjada.
   - **Ids `PRE`/`EVT` 1.02**: composição conforme o Anexo II (o anexo é a fonte, não o
     `<xs:documentation>` do XSD): `infPedReg/@Id` = `PRE` + chave(50) + código(6); `infEvento/@Id` =
     `EVT` + chave(50) + código(6) + `nSeqEvento`(3). Os patterns 1.02 são alfanuméricos na parcela da
     chave (`TSIdPedRegEvt` `PRE[0-9]{9}[0-9A-Z]{14}[0-9]{22}[0-9A-Z]{4}[0-9][0-9]{6}`,
     `TSIdEvento` `EVT[0-9]{9}[0-9A-Z]{14}[0-9]{22}[0-9A-Z]{4}[0-9]{10}`). A divergência da
     concatenação continua sendo inconsistência interna (`IdPedidoDivergente`, sem `E####` forjado).
-  - **DV módulo 11**: para chaves 1.02 **somente numéricas**, aplica-se o algoritmo 1.01 já
-    verificado; para chaves 1.02 **com letras**, o mapeamento alfanumérico→numérico **não tem regra
-    escrita** — o simulador **não forja DV** (hipótese documentada / `dv_verificado=False`, conforme
-    `ids.py` e AD-3 do baseline). O DV da chave substituída (`chSubstda`) é conferido como `E0042`
-    via `ids.Chave.parse_substituida` com o leiaute correto.
+  - **DV módulo 11 (AD-3 do baseline — rejeitar, não forjar)**: para chaves 1.02 **somente
+    numéricas**, aplica-se o algoritmo 1.01 já verificado. Para chaves 1.02 **com letras**, o
+    mapeamento alfanumérico→numérico **não tem regra escrita**: o simulador **não forja DV**. Na
+    emissão isso já é decidido e implementado (AD-3, `use_cases._corpo_do_leiaute_102` propaga
+    `LacunaMapeamentoAlfanumerico` → 400 sem `E####`), de modo que **toda NFS-e 1.02 gerada é
+    numérica e tem DV verificável**. No fluxo de evento a decisão para chaves com letras deve ser
+    **documentada** (design): como o simulador não gera NFS-e com letras, o caminho feliz real usa
+    chaves numéricas; para uma chave com letras vinda do cliente, registra-se a lacuna
+    (`dv_verificado=False`) ou rejeita-se com erro descritivo sem `E####` — nunca se apresenta o
+    mapeamento como regra oficial. O DV da chave substituída (`chSubstda`) é conferido como `E0042`
+    via `ids.Chave.parse_substituida` com o leiaute correto (numérico).
   - **Tipos gerados**: apenas `101101` (cancelamento) e `105102` (cancelamento por substituição),
     como no 1.01; os demais 14 do `choice` continuam levantando `EventoNaoSuportado` (sem `E####`).
     O `105102` é exercitado por `pedRegEvento` assinado enviado pelo cliente (ver Out of Scope).
@@ -83,6 +93,13 @@ regra ausente nas fontes oficiais.
     `core/eventos.py` segue stdlib puro (sem `lxml`/`signxml` — a assinatura é injetada pelo use case).
   - A decisão sobre o **DV alfanumérico** no fluxo de evento deve ser registrada em `docs/`
     (baseline/notas), nunca como regra "oficial" quando não houver fonte que a defina.
+  - **Autoridade do baseline:** `docs/baseline.md` **AD-3 (§3.5)** é a decisão vigente —
+    "rejeitar, não forjar" o DV alfanumérico na emissão (implementado em
+    `use_cases._corpo_do_leiaute_102` / `api/sefin._erro_de_emissao`). O texto de **§3.1**
+    ("hipótese adotada … marcada como não verificada") está **desatualizado** frente ao AD-3 e ao
+    código: esta feature segue o AD-3 (emissão só gera chave numérica), não a redação antiga do §3.1.
+    Os códigos de evento (§3.3: 16 no `choice`, `101101`/`105102` inalterados) e a assinatura (§3.4:
+    `ds:Signature` obrigatório no `evento`, opcional no `pedRegEvento`) permanecem válidos em 1.02.
 
 ## 4. Global Acceptance Criteria
 - [ ] `registrar_evento` aceita `pedRegEvento` `@versao="1.02"` (`101101`) e devolve `201` com
@@ -91,16 +108,19 @@ regra ausente nas fontes oficiais.
 - [ ] O gerador tem **dois caminhos reais**: um `pedRegEvento` 1.02 produz `evento` `@versao="1.02"`
       que só valida contra o pacote 1.02 (nunca contra 1.01), e um `pedRegEvento` 1.01/1.00 continua
       no caminho 1.01 — sem rebaixamento silencioso (teste de validação cruzada entre os dois pacotes).
-- [ ] Chave/CNPJ **alfanumérico** é aceito no fluxo de evento 1.02 (`chNFSe`, `chSubstituta`,
-      `chSubstda`) e reproduzido nos Ids `PRE`/`EVT`; o caminho 1.01 continua estritamente numérico
-      (regressão, sem falso positivo).
+- [ ] O builder aceita a **forma** alfanumérica 1.02 (`chNFSe`, `chSubstituta`, `chSubstda`) via
+      `ids.Chave` e compõe os Ids `PRE`/`EVT` com ela (teste unitário com chave alfanumérica
+      construída); o caminho 1.01 continua estritamente numérico (regressão, sem falso positivo).
+      Uma `chNFSe` com letras que referencia NFS-e inexistente é rejeitada por `E1831` — não há
+      aceitação forjada (o simulador só gera NFS-e 1.02 numéricas, AD-3).
 - [ ] Os Ids `PRE`/`EVT` 1.02 seguem a composição do Anexo II e os patterns alfanuméricos de
       `TSIdPedRegEvt`/`TSIdEvento` 1.02; `infPedReg/@Id` divergente da concatenação levanta
       `IdPedidoDivergente` (sem `E####` forjado).
-- [ ] DV módulo 11 é válido para chaves 1.02 **somente numéricas**; para chave 1.02 **com letras**, o
-      simulador **não forja DV** (decisão documentada em `docs/`, `dv_verificado=False`); `chSubstda`
-      com DV inválido é rejeitado como `E0042`. Há teste que garante o invariante (nunca apresentar o
-      mapeamento como regra oficial).
+- [ ] DV módulo 11 é válido para chaves 1.02 **somente numéricas** (o caminho feliz real, já que
+      AD-3 só gera NFS-e numéricas); para chave 1.02 **com letras**, o simulador **não forja DV** —
+      a decisão (lacuna registrada `dv_verificado=False` ou rejeição descritiva sem `E####`) fica
+      documentada em `docs/` e há teste que garante o invariante (nunca apresentar o mapeamento como
+      regra oficial). `chSubstda` numérica com DV inválido é rejeitada como `E0042`.
 - [ ] `105102` 1.02 via `pedRegEvento` assinado explícito funciona (`chSubstituta` alfanumérica);
       `construir_pedido_substituicao` roteia o leiaute pela DPS (1.02 incluso) — o wiring do autor
       automático permanece fora de escopo.

@@ -20,4 +20,8 @@
   EVT=chave50+código6+nSeq3).
 - Auto-`105102` author wiring (`autor_evento_fiscal`/`Settings`/`app.py`) is OUT of scope (own cycle,
   retro-008 lesson); exercise `105102` via explicit signed `pedRegEvento`.
-- Never forge the alphanumeric DV mapping as an official rule (AD-3); never downgrade 1.02 to 1.01.
+- AD-3 (baseline §3.5, implemented): emission **rejects** letter-bearing 1.02 chaves
+  (`LacunaMapeamentoAlfanumerico` → 400 sem código), so every generated 1.02 NFS-e is **numeric**.
+  Event-flow alphanumeric handling is format-level acceptance + a documented DV decision; a letter
+  `chNFSe` → `E1831` (not found), never a forged acceptance. Baseline §3.1 "hipótese documentada"
+  wording is stale vs AD-3 — follow AD-3. Never downgrade 1.02 to 1.01.
