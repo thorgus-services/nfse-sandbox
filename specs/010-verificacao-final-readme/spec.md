@@ -102,7 +102,7 @@ necessárias.
       distribuição ADN` em sequência (happy path) e passa, reusando as bancadas existentes.
 - [ ] A cobertura de `src/nfse_sandbox/core/` é **≥80%** e é **imposta** por gate
       (`--cov-fail-under=80` numa task `cov`); o comando roda verde no estado final.
-- [ ] A auditoria confirma que cada código `E####` implementado é exercitado por pelo menos um
+- [x] A auditoria confirma que cada código `E####` implementado é exercitado por pelo menos um
       teste, com evidência rastreável (tabela/parametrização); os códigos órfãos ganham teste.
 - [ ] Todos os exemplos commitados validam contra os XSDs oficiais tanto pelo validador interno
       (`uv run task examples`) quanto pelo cross-check independente `xmllint`, ambos verdes —

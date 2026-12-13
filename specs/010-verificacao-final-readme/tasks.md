@@ -27,7 +27,7 @@
     `uv run task cov` roda verde — a cobertura atual de `src/nfse_sandbox/core/` já é 98%
     (medida: 2356 stmts, 50 miss), portanto o gate só precisa ser formalizado.
 
-- [ ] **T03:** Auditoria rastreável do catálogo `E####` (código implementado × teste)
+- [x] **T03:** Auditoria rastreável do catálogo `E####` (código implementado × teste)
   - **Files:** `tests/unit/test_catalogo_erros_auditoria.py` (novo) + teste(s) órfão(s), se houver
   - **Acceptance:** Criar teste de auditoria com uma tabela curada
     `CODIGO -> raiser (módulo.classe)` cobrindo **todos os códigos implementados** =
