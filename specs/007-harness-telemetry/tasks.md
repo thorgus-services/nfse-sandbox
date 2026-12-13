@@ -41,7 +41,7 @@
     - Teste novo: spawn de `status` em fixture implementation gera `.qwen/.env` com a
       task pendente; sensores pre-commit verdes.
 
-- [ ] **T03:** Documentação no README e evidência end-to-end
+- [x] **T03:** Documentação no README e evidência end-to-end
   - **Files:** `.harness/README.md`, `.harness/state/progress.md`
   - **Acceptance:**
     - Seção "Telemetria SDD (OTel)" no README: como funciona (derivação automática,
