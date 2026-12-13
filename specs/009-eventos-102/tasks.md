@@ -73,7 +73,7 @@ explícita (`@versao` do documento); nada rebaixa 1.02 a 1.01 nem forja `E####`/
     `chSubstda` numérica em DPS 1.02 com DV trocado → `ChaveSubstituidaInvalida` (`E0042`); manter
     `test_construir_pedido_recusa_chSubstda_com_letras` (1.01 com letras segue `DpsInaptaParaSubstituicao`).
 
-- [ ] **T04:** Chave de rota aceita forma alfanumérica 1.02 (AD-4)
+- [x] **T04:** Chave de rota aceita forma alfanumérica 1.02 (AD-4)
   - **Files:** `src/nfse_sandbox/core/use_cases.py`, `tests/unit/core/test_use_cases.py`
   - **Acceptance:** Reescrever `_chave_de_rota(valor)` em `core/use_cases.py` com roteamento
     determinístico: 50 posições **numéricas** → `Chave(f"NFS{valor}", _LEIAUTE_DE_ORIGEM)` (inalterado,

@@ -28,6 +28,7 @@ from nfse_sandbox.core import use_cases as use_cases_modulo
 from nfse_sandbox.core.codec import PayloadInvalido, XmlMalformado
 from nfse_sandbox.core.ids import (
     Chave,
+    ChaveDivergente,
     ChaveSubstituidaInvalida,
     IdDps,
     IdDpsInvalido,
@@ -108,6 +109,8 @@ _CPF_OUTRO = "12345678902"
 _FUSO = timezone(timedelta(hours=-3))
 _AGORA = datetime(2026, 12, 5, 12, 0, 0, tzinfo=_FUSO)
 _VER_APLIC = "SIMULADOR-0.1.0"
+# 50 posições na forma 1.02: 9 numéricas + 14 [0-9A-Z] + 22 numéricas + 4 [0-9A-Z] + DV.
+_CHAVE_ALFANUMERICA_102 = "355030822AB2223330001810000000000100261200001ABCD1"
 
 
 def _corpo(
@@ -1018,6 +1021,16 @@ def test_evento_para_nfse_inexistente_levanta_e1831_sem_escrever() -> None:
     assert cenario.banco.escritas == []
 
 
+def test_evento_de_rota_102_inexistente_levanta_e1831_sem_escrever() -> None:
+    cenario = _cenario()
+
+    with pytest.raises(NfseInexistenteParaEvento) as erro:
+        _registrar(cenario, _CHAVE_ALFANUMERICA_102)
+
+    assert erro.value.codigo == "E1831"
+    assert cenario.banco.escritas == []
+
+
 def test_autor_diferente_do_certificado_levanta_e0812() -> None:
     cenario = _cenario()
     chave = _chave_emitida(cenario)
@@ -1075,6 +1088,45 @@ def test_pedido_com_esquema_invalido_propaga_e1235() -> None:
 
     assert erro.value.codigo == "E1235"
     assert cenario.banco.escritas == []
+
+
+# ------------------------------------------------------------------------ chave de rota
+def test_chave_de_rota_numerica_usa_o_leiaute_de_origem() -> None:
+    chave = use_cases_modulo._chave_de_rota(_chave_de_rota(700))
+
+    assert chave.leiaute is Leiaute.V1_01
+    assert chave.dv_verificado is True
+
+
+def test_chave_de_rota_aceita_forma_102_alfanumerica_sem_verificar_dv() -> None:
+    chave = use_cases_modulo._chave_de_rota(_CHAVE_ALFANUMERICA_102)
+
+    assert chave.leiaute is Leiaute.V1_02
+    assert chave.valor == f"NFS{_CHAVE_ALFANUMERICA_102}"
+    assert chave.dv_verificado is False
+
+
+def test_chave_de_rota_numerica_com_dv_divergente_segue_e1263() -> None:
+    valida = _chave_de_rota(700)
+    divergente = f"{valida[:-1]}{(int(valida[-1]) + 1) % 10}"
+
+    with pytest.raises(ChaveDivergente) as erro:
+        use_cases_modulo._chave_de_rota(divergente)
+
+    assert erro.value.codigo == "E1263"
+
+
+@pytest.mark.parametrize(
+    "invalida",
+    [
+        _CHAVE_ALFANUMERICA_102[:-1],
+        "355030822ab2223330001810000000000100261200001abcd1",
+        "123",
+    ],
+)
+def test_chave_de_rota_rejeita_formas_fora_dos_leiautes(invalida: str) -> None:
+    with pytest.raises(ChaveDeRotaInvalida):
+        use_cases_modulo._chave_de_rota(invalida)
 
 
 # --------------------------------------------------------------------------------- consultas
