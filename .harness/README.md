@@ -37,3 +37,69 @@ Open your preferred coding CLI and use the short triggers defined in `AGENTS.md`
 4. **`next`** — Executes **one** unchecked task, runs `pre-commit` sensors, updates `progress.md`, and creates an atomic commit. *(Safe to run `/clear` or reboot between tasks).*
 5. **`status`** — Displays current feature phase and task completion count.
 6. **`retro`** — Distills lessons learned into `.harness/lessons.md` and resets active state.
+
+## Telemetria SDD (OTel)
+
+O harness exporta o contexto SDD como **atributos de recurso OTel** para que métricas de
+tokens/custo do CLI possam ser fatiadas por repo, marco, feature, fase e task no Grafana.
+Nenhum wrapper de shell é necessário: o Qwen Code carrega `<repo>/.qwen/.env` nativamente
+no startup (workspace confiável), e o arquivo é **derivado do estado do harness** — nunca
+mantido à mão.
+
+### Como funciona
+- `node .harness/cli.mjs telemetry` deriva os atributos de `active.json` + `tasks.md` + git
+  e escreve a linha `OTEL_RESOURCE_ATTRIBUTES` em `.qwen/.env` (gitignored; demais chaves
+  do arquivo são preservadas). `--format=env` só imprime; `--phase=`, `--task=`,
+  `--milestone=`, `--feature=` sobrescrevem (cenários ad-hoc como `pr-review` / `pr-142`).
+- `status` e `check` regeneram o arquivo automaticamente — como o hook pre-commit roda
+  `check` a cada commit atômico, o arquivo já aponta para a **próxima task** ao fim do ciclo.
+- Mapeamento: `specify→spec`, `design→design`, `plan→plan`, `implementation→execution`,
+  `retro→retro`, `idle→ad-hoc`; task = primeiro `T##` não marcado; milestone = campo
+  opcional `milestone` de `active.json` (default `standalone`).
+
+### Setup único por máquina
+1. Telemetria do CLI (o alias `qwen` existente já cobre, ou `~/.qwen/settings.json`):
+   `telemetry.enabled: true`, `telemetry.otlpEndpoint: "http://localhost:4317"`,
+   `telemetry.otlpProtocol: "grpc"`.
+2. `llm.provider` (estático por provedor): `telemetry.resourceAttributes` em
+   `~/.qwen/settings.json` — mescla **sobre** o env, chave a chave. Ao trocar de provedor
+   via aliases, defina por alias ou ajuste o settings.
+3. Defaults fora de repo: `~/.qwen/.env` com
+   `OTEL_RESOURCE_ATTRIBUTES=sdd.repo=none,sdd.milestone=standalone,sdd.feature=none,sdd.phase=ad-hoc,sdd.task=none`.
+   Dentro de um repo harness, o `.qwen/.env` do projeto é carregado primeiro e vence.
+
+### Matriz de cenários
+| Cenário | sdd.repo | sdd.milestone | sdd.feature | sdd.phase | sdd.task |
+|---|---|---|---|---|---|
+| Pergunta rápida fora de qualquer repo | none | standalone | none | ad-hoc | none |
+| Comando avulso dentro de um repo | `<repo>` | standalone | none | ad-hoc | none |
+| PR Review avulso (sem spec) | `<repo>` | standalone | none | pr-review | pr-142 |
+| Feature isolada no harness | `<repo>` | standalone | `<NNN-slug>` | spec…retro | T01 / none |
+| Feature parte de um Marco | `<repo>` | `<marco>` | `<NNN-slug>` | execution | T02 |
+
+PR review avulso: `node .harness/cli.mjs telemetry --phase=pr-review --task=pr-142` antes
+de lançar o CLI (ou relançar em seguida).
+
+### Disciplina de relaunch (importante)
+Atributos de recurso OTel são **fixos no start do processo**. `/clear` limpa o contexto mas
+não recarrega o env — para atribuir tokens à task correta, **saia e relance o CLI** a cada
+ciclo `next` (o passo 5 do playbook já recomenda isso). Sessões longas ficam com a fase/task
+do momento do launch.
+
+### Outros CLIs (adapters futuros)
+O schema `sdd.*` é neutro; só o mecanismo de injeção muda:
+- **Claude Code**: enablement/endpoint no `~/.claude/settings.json` (projeto não pode setar
+  variáveis OTel de exporter — restrição de segurança); `OTEL_RESOURCE_ATTRIBUTES` pode ir
+  no `env` de `.claude/settings.local.json` (não está na lista de ignoradas).
+- **OpenCode**: `experimental.openTelemetry` + env OTel padrão, ou plugin
+  `@devtheops/opencode-plugin-otel`; sem bloco de env em settings → launcher node
+  (`cli.mjs` spawn com env calculado) como fallback universal.
+- **Gemini CLI**: mesmo mecanismo do Qwen (`.gemini/.env`).
+
+### Backend (ai-observer)
+Collector OTel → Prometheus → Grafana. No exporter Prometheus,
+`resource_constant_labels.included` deve listar `ai_agent`, `service.name`, `sdd.repo`,
+`sdd.milestone`, `sdd.feature`, `sdd.phase`, `sdd.task`, `llm.provider` (labels chegam como
+`sdd_repo`, `sdd_phase`, … — pontos viram underscores). No collector 0.167+, o processor
+`batch` está Deprecated; use `queue_batch` (bloco `batch:` aninhado com
+`enabled/sizer/min_size/flush_timeout`).

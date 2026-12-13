@@ -1,12 +1,25 @@
 # Current State — Feature 007: Telemetria SDD via atributos de recurso OTel
 - **Active Feature:** `specs/007-harness-telemetry`
 - **SDD Phase:** implementation
-- **Progress:** 2/3 tasks completed (T01–T02 done)
-- **Last Commit:** `feat(007-harness-telemetry): comando telemetry deriva atributos SDD do estado [T01]`
+- **Progress:** 3/3 tasks completed (T01–T03 done) — feature completa
+- **Last Commit:** `feat(007-harness-telemetry): regeneração automática do .qwen/.env e playbooks [T02]`
 - **Sensor Status:** pre-commit verde (node --test 11/11, lint, typecheck, 851 unit)
 
 ## Immediate Next Step
-- T03 — Seção de telemetria no `.harness/README.md` + smoke end-to-end com `qwen -p` real (labels sdd.* no collector).
+- Feature completa: `check --stage=pre-push`, push da branch `chore/007-harness-telemetry`
+  e PR contra `main`. Rodar `retro` após o merge (retro 006 também pendente).
+
+## Evidência end-to-end (T03)
+- Smoke real: `qwen -p` lançado deste repo (telemetry via env, atributos via `.qwen/.env`)
+  exportou `ai_observer_ai_agent_token_usage_total{ai_agent="qwen-code",
+  sdd_repo="nfse-sandbox", sdd_milestone="standalone", sdd_feature="007-harness-telemetry",
+  sdd_phase="execution", sdd_task="T03", model="qwen4-max", type="input"}` no endpoint
+  Prometheus do collector (localhost:8889).
+- Precedência projeto > home verificada: após criar `~/.qwen/.env` com defaults ad-hoc,
+  nova sessão do repo manteve `sdd_repo="nfse-sandbox"` (contador cresceu na mesma série;
+  nenhuma série `sdd_repo="none"` para qwen-code).
+- Smoke sintético OTLP (ai-observer): labels `sdd_*` + `llm_provider` confirmadas no
+  Prometheus; série sintética `ai_agent="sdd-smoke-test"` expira em 1h (metric_expiration).
 
 ## Critical Context (Do Not Forget)
 - T01: `cli.mjs` ganhou `telemetry` (deriveTelemetry/writeQwenEnv/emitTelemetry + PHASE_MAP,
@@ -15,6 +28,9 @@
 - T02: `status`/`check` regeneram `.qwen/.env` (refreshTelemetryEnv, falha só avisa);
   `/.qwen/.env` gitignored; 01-specify menciona `milestone` opcional; 04-next passo 5
   recomenda relaunch do CLI (atributos OTel só refrescam em processo novo).
+- T03: README ganhou seção "Telemetria SDD (OTel)" (setup, matriz, relaunch, adapters
+  futuros, backend ai-observer); `~/.qwen/.env` criado com defaults ad-hoc (máquina do
+  usuário, fora do repo); `llm.provider` fica a cargo do usuário (settings/alias por provedor).
 - Stack ai-observer já corrigido e verificado fora deste repo (não é repo git):
   collector com `transform` no nível certo + `queue_batch` (batch está Deprecated no
   collector 0.167.0; queue_batch é o substituto Beta, schema com bloco `batch:` aninhado);

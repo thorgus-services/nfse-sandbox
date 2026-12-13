@@ -48,16 +48,16 @@ shell específicos de SO — o alias existente no `.zshrc` permanece intacto.
   (mesclado sobre o env). Sem novas dependências de runtime (stdlib do node).
 
 ## 4. Global Acceptance Criteria
-- [ ] `telemetry` deriva e escreve os 5 atributos `sdd.*` conforme o mapeamento;
+- [x] `telemetry` deriva e escreve os 5 atributos `sdd.*` conforme o mapeamento;
       chaves não relacionadas de `.qwen/.env` são preservadas; `--format=env` imprime
       sem escrever; overrides têm precedência sobre o estado derivado.
-- [ ] Suíte `node:test` cobre: `implementation→execution` + primeira task pendente,
+- [x] Suíte `node:test` cobre: `implementation→execution` + primeira task pendente,
       milestone default/definido, `idle→ad-hoc/none`, overrides, preservação do merge
       no `.env`, basename do repo (fixture git) e `none` (fora de repo).
-- [ ] `status` e `check` regeneram `.qwen/.env`; o arquivo está gitignored; o sensor
+- [x] `status` e `check` regeneram `.qwen/.env`; o arquivo está gitignored; o sensor
       pre-commit executa os testes node.
-- [ ] Evidência end-to-end: um processo qwen lançado deste repo exporta labels `sdd.*`
+- [x] Evidência end-to-end: um processo qwen lançado deste repo exporta labels `sdd.*`
       observáveis no endpoint Prometheus do collector (smoke registrado em `progress.md`).
-- [ ] README documenta setup + matriz de cenários + disciplina de relaunch;
+- [x] README documenta setup + matriz de cenários + disciplina de relaunch;
       `04-next` recomenda relaunch; `01-specify` menciona `milestone`.
-- [ ] All `pre-commit` and `pre-push` sensors pass with zero errors.
+- [x] All `pre-commit` and `pre-push` sensors pass with zero errors.
