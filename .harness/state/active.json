@@ -1,4 +1,5 @@
 {
   "activeFeatureDir": "specs/009-eventos-102",
-  "phase": "specify"
+  "phase": "implementation",
+  "milestone": "v1.0 — Simulador NFS-e Nacional"
 }

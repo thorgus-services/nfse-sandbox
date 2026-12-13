@@ -175,6 +175,22 @@ class Chave:
             valor=f"{_LITERAL_CHAVE}{corpo}{calcular_dv(corpo)}", leiaute=leiaute
         )
 
+    @classmethod
+    def cabe_no_leiaute(cls, posicoes: str, leiaute: Leiaute) -> bool:
+        """Diz apenas se ``posicoes`` têm a forma do leiaute — sem conferir DV.
+
+        Usado por quem já recebe o ``@versao`` como entrada explícita: a forma é
+        verificada aqui, mas aceitá-la não valida o DV nem levanta exceção — a
+        verificação continua nos value objects. O que não for ``str`` não cabe.
+        """
+        _exigir_leiaute(leiaute)
+        if not isinstance(posicoes, str):
+            return False
+        return (
+            _FORMATOS_CHAVE[leiaute].fullmatch(f"{_LITERAL_CHAVE}{posicoes}")
+            is not None
+        )
+
     @property
     def corpo(self) -> str:
         """As 49 posições entre o literal ``NFS`` e o DV."""
