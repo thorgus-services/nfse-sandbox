@@ -76,7 +76,7 @@
     `0{0,4}[0-9]{1,5}` apenas em `tiposSimples_v1.01.xsd`), **nunca** reescrevendo
     `docs/official/` (bytes intactos, conforme NOTICE). Roda verde no corpus commitado.
 
-- [ ] **T06:** README PT-BR final (remover banner + corrigir fidelidade)
+- [x] **T06:** README PT-BR final (remover banner + corrigir fidelidade)
   - **Files:** `README.md`
   - **Acceptance:** Remover o banner `🚧 Status: em desenvolvimento` e alinhar o texto ao
     estado entregue, mantendo em destaque o aviso de não-oficial/sem-valor-fiscal/nunca-em-
