@@ -5,6 +5,7 @@ Audit the completed feature cycle, distill reusable lessons into `.harness/lesso
 Follow these steps in exact order:
 
 1. **Full Cycle Audit:**
+   - **Enter the retro phase first:** set `"phase": "retro"` in `.harness/state/active.json`, keeping `activeFeatureDir` unchanged. This attributes the retro work to `sdd.phase=retro` / `sdd.feature=<slug>` per the telemetry matrix (both `cli.mjs` and the ai-observer proxy map `retro→retro`); without it the retro stays `execution` and then jumps to `ad-hoc` on reset, never `retro`. The reset to `idle` in step 3 is the closure boundary that ends the feature (telemetry then goes `ad-hoc`/`none`).
    - Read `.harness/state/active.json` to locate `activeFeatureDir`.
    - Read `<activeFeatureDir>/spec.md`, `design.md` (if present), `tasks.md`, `.harness/state/progress.md`, and the feature's `git log`.
    - Identify sensor failures encountered during development, human review adjustments, and notes under *Critical Context* in `progress.md`.
