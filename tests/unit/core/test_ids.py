@@ -32,6 +32,10 @@ CHAVE_PLACEHOLDER = "NFS25075072211222333000181000000000000126111234567890"
 # Leiaute 1.02: inscrição e código aleatório admitem letras.
 CHAVE_102_ALFANUMERICA = "NFS355030812" + "12ABC340001991" + "0" * 22 + "A1B2" + "0"
 
+# Vetores de forma (50 posições sem o literal), um por variante de leiaute.
+POSICOES_50_DIGITOS = "35503082211222333000181000000000010026121234567896"
+POSICOES_50_ALFANUMERICAS = "355030822AB2223330001810000000000100261200001ABCD1"
+
 CORPO_ID_DPS_101 = "3550308" + "2" + "0" * 14 + "0" * 20
 CORPO_ID_DPS_102 = "3550308" + "2" + "12ABC340001991" + "0" * 20
 
@@ -145,3 +149,37 @@ def test_municipio_de_chave_102_vem_do_mesmo_bloco():
     chave = Chave.parse(CHAVE_102_ALFANUMERICA, Leiaute.V1_02)
 
     assert chave.municipio == CHAVE_102_ALFANUMERICA.removeprefix("NFS")[:7]
+
+
+def test_cabe_no_leiaute_aceita_a_forma_numerica_nos_dois_leiautes():
+    """Uma chave numérica de 50 posições satisfaz 1.01 e 1.02."""
+    assert Chave.cabe_no_leiaute(POSICOES_50_DIGITOS, Leiaute.V1_01) is True
+    assert Chave.cabe_no_leiaute(POSICOES_50_DIGITOS, Leiaute.V1_02) is True
+
+
+def test_cabe_no_leiaute_so_aceita_letras_no_leiaute_102():
+    assert Chave.cabe_no_leiaute(POSICOES_50_ALFANUMERICAS, Leiaute.V1_02) is True
+    assert Chave.cabe_no_leiaute(POSICOES_50_ALFANUMERICAS, Leiaute.V1_01) is False
+
+
+def test_cabe_no_leiaute_nao_confere_o_dv():
+    """Somente forma: o DV segue sendo responsabilidade do value object."""
+    posicoes = CHAVE_PLACEHOLDER.removeprefix("NFS")
+
+    assert Chave.cabe_no_leiaute(posicoes, Leiaute.V1_01) is True
+    with pytest.raises(ChaveDivergente):
+        Chave.parse(CHAVE_PLACEHOLDER, Leiaute.V1_01)
+
+
+@pytest.mark.parametrize(
+    ("posicoes", "leiaute"),
+    [
+        ("", Leiaute.V1_02),
+        (POSICOES_50_DIGITOS[:-1], Leiaute.V1_01),
+        (POSICOES_50_DIGITOS + "0", Leiaute.V1_01),
+        (POSICOES_50_ALFANUMERICAS.lower(), Leiaute.V1_02),
+        (None, Leiaute.V1_02),
+    ],
+)
+def test_cabe_no_leiaute_recusa_qualquer_coisa_fora_da_forma(posicoes, leiaute):
+    assert Chave.cabe_no_leiaute(posicoes, leiaute) is False
