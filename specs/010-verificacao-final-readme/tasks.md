@@ -59,7 +59,7 @@
     **Não** usar `examples/requests/*.json` (assinados com chave efêmera do `gen_examples.py`):
     o smoke assina um payload próprio que casa com os certificados gerados.
 
-- [ ] **T05:** Cross-check independente `xmllint` do corpus commitado
+- [x] **T05:** Cross-check independente `xmllint` do corpus commitado
   - **Files:** `scripts/xmllint_check.sh` (novo); referência no `README.md` fica para o T06
   - **Acceptance:** Script que valida `examples/dps/*.xml`, `examples/nfse/*.xml` e
     `examples/eventos/*.xml` com `/usr/bin/xmllint --schema <xsd> <arquivo> --noout`, saindo
