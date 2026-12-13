@@ -2,21 +2,22 @@
 - **Active Feature:** specs/009-eventos-102
 - **Milestone:** v1.0 — Simulador NFS-e Nacional
 - **SDD Phase:** implementation
-- **Progress:** 4/6 tasks completed
-- **Last Commit:** feat(009-eventos-102): chave de rota alfanumerica 1.02 [T04]
+- **Progress:** 5/6 tasks completed
+- **Last Commit:** feat(009-eventos-102): integracao ponta a ponta do evento 1.02 [T05]
 
 ## Immediate Next Step
-- T05 - Integração ponta a ponta de evento 1.02 (`tests/integration/api/test_sefin.py`): helper
-  `_pedido` com `versao`/`105102` + substituta, `_CHAVE_ALFANUMERICA_102`, quatro testes
-  (101101 válido só no pacote 1.02, 105102 com `chSubstituta` alfanumérica, `E1831` para chave
-  com letras inexistente, persistência/reabertura do banco) e regressão 1.00/1.01 verde.
+- T06 - Documentar a decisão do DV alfanumérico no fluxo de evento (`docs/baseline.md` §3.5 AD-3 e
+  `docs/notas-implementacao.md` §5.3/§5.6): chave 1.02 com letras → forma aceita, `dv_verificado=False`,
+  referência inexistente → `E1831`; `chSubstda` alfanumérica → forma aceita/DV não forjado; numérica com
+  DV inválido → `E0042`. Nunca apresentar mapeamento alfanumérico como regra oficial; sem `E####` novo;
+  citar `LEIAUTE DPS_NFS-e 1.02`!I5 e `tiposSimples_v1.02.xsd`:37–40; nada de `PLANO.md`.
 
-## Task Order (4/6)
+## Task Order (5/6)
 1. [x] T01 `ids.Chave.cabe_no_leiaute` (forma apenas, reusa `_FORMATOS_CHAVE`)
 2. [x] T02 `construir_evento` segundo caminho 1.02 (AD-1 + AD-2; `_LEIAUTE_POR_VERSAO`)
 3. [x] T03 DPS com `subst` 1.02 + `InfosSubstituicao`/coerência de leiaute (AD-2/AD-5)
 4. [x] T04 `_chave_de_rota` alfanumérica (AD-4)
-5. [ ] T05 Integração ponta a ponta evento 1.02 (TestClient + XSD 1.02)
+5. [x] T05 Integração ponta a ponta evento 1.02 (TestClient + XSD 1.02)
 6. [ ] T06 Documentar DV alfanumérico no fluxo de evento (AD-3, baseline/notas)
 
 ## Critical Context (Do Not Forget)
@@ -41,20 +42,23 @@
   leiaute)` confere forma via `Chave.cabe_no_leiaute` e DV via `Chave.parse_substituida(..., leiaute)`
   (`E0042` para numérica com DV inválido; alfanumérica fica `dv_verificado=False`). Órfãos removidos:
   `_LEIAUTE_DE_EVENTO`, `_cabe_em_TSChaveNFSe`, `_SO_DIGITOS` e `_LARGURA_CHAVE`.
-- **T04 entregue:** `_chave_de_rota` roteia em ordem — 50 posições numéricas →
-  `Chave(NFS…, V1_01)` com DV conferido (`E1263` se divergente); senão `Chave.cabe_no_leiaute(valor,
-  V1_02)` → `Chave(NFS…, V1_02)` com `dv_verificado=False`; resto `ChaveDeRotaInvalida`. Docstring e
-  mensagem da exceção citam as duas formas. A ordem importa: a regex 1.02 também casa 50 dígitos,
-  então o braço numérico vem primeiro e preserva a semântica 1.01 original.
+- T04 entregue: `_chave_de_rota` roteia em ordem — 50 posições numéricas → `Chave(NFS…, V1_01)` com DV
+  conferido (`E1263` se divergente); senão `Chave.cabe_no_leiaute(valor, V1_02)` → `Chave(NFS…, V1_02)`
+  com `dv_verificado=False`; resto `ChaveDeRotaInvalida`. A ordem importa: a regex 1.02 também casa 50
+  dígitos, então o braço numérico vem primeiro e preserva a semântica 1.01 original.
+- **T05 entregue:** em `tests/integration/api/test_sefin.py`, `_pedido` ganhou `versao: str = "1.01"` e
+  `substituta: str | None` (grupo `e105102` com `xDesc`/`cMotivo>01`/`xMotivo`/`chSubstituta`; sem
+  substituta levanta `ValueError`), mais `_TIPO_EVENTO_SUBSTITUICAO` e `_CHAVE_ALFANUMERICA_102`. Quatro
+  testes novos: (1) 101101 1.02 → 201, `'versao="1.02"' in xml[:200]`, valida no pacote 1.02 e
+  `SchemaInvalido` ao forçar `versao="1.01"` (o pacote 1.01 rejeita o `versao` aninhado), GET devolve o
+  mesmo XML; (2) 105102 com `chSubstituta` alfanumérica → 201 e evento válido em 1.02; (3) rota 1.02 só
+  com letras inexistente → `E1831` em 400 e zero linhas em `evento`; (4) reabrir o banco (`montar()`
+  duas vezes) devolve o evento 1.02 idêntico. Suíte completa do arquivo: 43 passed.
 - Consequência AD-4 documentada: rota bem-formada só com letras e inexistente responde 404 nas
   consultas GET (não 400); no POST de evento vira `E1831` (`NfseInexistenteParaEvento`) sem escrita.
   `ObterNfse`/`ListarEventos` seguem devolvendo `None`/`()` — nenhum código forjado.
-- Testes T04: `use_cases_modulo._chave_de_rota` direto (numérica V1_01/DV verificado, alfanumérica
-  V1_02/`dv_verificado=False`, DV trocado → `ChaveDivergente` `E1263`, 49 posições/minúsculas/`"123"`
-  → `ChaveDeRotaInvalida`) e fluxo `_registrar(cenario, _CHAVE_ALFANUMERICA_102)` → `E1831` com
-  `banco.escritas == []`.
 - Fora de escopo: wiring do autor automático do `105102` (`autor_evento_fiscal`/`Settings`/`app.py`);
   os outros 14 tipos do `choice`; reconciliação do catálogo `E####`; exemplos 1.02 no corpus; edição
   do contrato OpenAPI (o `chaveAcesso` já é `str` sem `pattern`).
-- Antes do commit: `git add` os artefatos (`tasks.md`, `progress.md`, `spec.md` ACs quando marcados) e
-  rodar `node .harness/cli.mjs check --stage=pre-commit`; `ruff format` nos arquivos tocados.
+- Antes do commit: `git add` os artefatos (`tasks.md`, `progress.md`) e rodar
+  `node .harness/cli.mjs check --stage=pre-commit`; `ruff format` nos arquivos tocados.
