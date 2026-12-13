@@ -11,6 +11,7 @@
 
 ## Git & Workflow
 - `main` on `origin` is protected (direct push rejected). Never commit or push to `main`: create the feature branch `<type>/<NNN-slug>` at `spec` time and open a Pull Request against `main` once all feature tasks are verified.
+- Each SDD playbook must set its own `phase` in `.harness/state/active.json` (enter at the start, transition at the end). A skipped phase silently misattributes telemetry: `03-plan.md` went `specify`/`design` → `implementation` and never `plan`, the same gap the retro playbook had before `fix/harness-retro-phase-telemetry`.
 - `git filter-branch` also deletes rewritten paths from the working tree: restore local-only files from `refs/original/...` BEFORE deleting backup refs and purging objects.
 - After a PR is rebase-merged, the old branch's merge-base diverges: cherry-pick follow-up commits onto a fresh branch from updated `origin/main` instead of reusing the old branch.
 - A bare `dir/` in `.gitignore` matches at any depth, silently swallowing same-named source/test packages (`certs/` hid `src/nfse_sandbox/certs/` and `tests/integration/certs/`). Anchor generated output dirs with a leading slash (`/certs/`).
