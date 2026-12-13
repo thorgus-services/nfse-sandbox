@@ -11,7 +11,7 @@
 
 Simulador local da API oficial da NFS-e Nacional para o **fluxo do contribuinte emissor**:
 emissão (Sefin Nacional), consultas, eventos, distribuição (ADN) e parametrização municipal
-(somente leitura) — 13 operações (2 `POST` + 11 `GET`), fiéis ao contrato em
+(somente leitura) — 14 operações (2 `POST` + 11 `GET` + 1 `HEAD`), fiéis ao contrato em
 [`docs/nfse-nacional-simulador.openapi.yaml`](docs/nfse-nacional-simulador.openapi.yaml).
 
 Ao terminar o desenvolvimento do seu serviço consumidor, basta apontar a **URL base** e o
