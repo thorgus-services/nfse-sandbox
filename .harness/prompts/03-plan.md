@@ -4,8 +4,9 @@ Break the specification (and design, if present) into small, sequential, and ver
 
 Follow these steps in exact order:
 
-1. **Load Active Feature Artifacts:**
+1. **Enter Plan Phase & Load Artifacts:**
    - Read `.harness/state/active.json` to get `activeFeatureDir`.
+   - Set `"phase": "plan"` in `.harness/state/active.json` (keep `activeFeatureDir` and any `milestone` unchanged). This attributes the task-generation work to `sdd.phase=plan` (both `cli.mjs` and the ai-observer proxy map `plan→plan`); without it, planning is reported as `spec`/`design` and then jumps to `execution`, never `plan`. The transition to `implementation` in step 3 closes the plan phase.
    - Read `<activeFeatureDir>/spec.md` and `.harness/lessons.md`.
    - Check if `<activeFeatureDir>/design.md` exists; if so, read it as the mandatory technical blueprint.
 
