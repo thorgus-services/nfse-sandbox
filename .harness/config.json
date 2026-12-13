@@ -9,6 +9,7 @@
     ],
     "pre-push": [
       "uv run task check",
+      "uv run task cov",
       "uv run task examples"
     ]
   }

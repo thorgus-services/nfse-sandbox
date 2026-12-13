@@ -18,7 +18,7 @@
     (4) `GET /contribuintes/DFe/0` → 200 com `LoteDFe` não vazio.
     Verde em `uv run pytest tests/integration/test_app.py -q`.
 
-- [ ] **T02:** Gate de cobertura `core/` ≥80% (task `cov` + acoplar ao pre-push)
+- [x] **T02:** Gate de cobertura `core/` ≥80% (task `cov` + acoplar ao pre-push)
   - **Files:** `pyproject.toml`, `.harness/config.json`
   - **Acceptance:** Em `[tool.taskipy.tasks]` adicionar
     `cov = "pytest --cov=src/nfse_sandbox/core --cov-report=term-missing --cov-fail-under=80 -m 'not slow'"`.
