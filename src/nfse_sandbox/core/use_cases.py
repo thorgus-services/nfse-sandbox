@@ -212,12 +212,16 @@ class ChaveSubstituidaInexistente(RejeicaoDeRegra):
 
 
 class ChaveDeRotaInvalida(ValueError):
-    """Chave informada fora das 50 posições numéricas (status sem ``E####`` no contrato)."""
+    """Chave de rota fora das formas aceitas (status sem ``E####`` no contrato).
+
+    Aceitas: as ``_LARGURA_CHAVE`` posições numéricas do leiaute de origem (DV conferido) e a
+    mesma largura na forma 1.02 com letras (DV não verificável).
+    """
 
     def __init__(self, chave: str) -> None:
         self.chave = chave
         super().__init__(
-            f"chave {chave!r} fora das {_LARGURA_CHAVE} posições numéricas do leiaute"
+            f"chave {chave!r} fora das {_LARGURA_CHAVE} posições das formas 1.01/1.02 do leiaute"
         )
 
 
@@ -484,10 +488,18 @@ def _posicoes_da_chave(chave: Chave) -> str:
 
 
 def _chave_de_rota(valor: str) -> Chave:
-    """Chave de rota no leiaute de origem; DV inválido levanta ``ChaveDivergente`` (``E1263``)."""
-    if not _eh_chave_de_leiaute(valor):
-        raise ChaveDeRotaInvalida(valor)
-    return Chave(f"{_LITERAL_CHAVE}{valor}", _LEIAUTE_DE_ORIGEM)
+    """Chave de rota: numérica no leiaute de origem (DV conferido) ou forma 1.02 com letras.
+
+    DV inválido na forma numérica levanta ``ChaveDivergente`` (``E1263``). Letras são
+    inequívocas da forma 1.02 (``Chave.cabe_no_leiaute``) e o DV não é verificável — a chave
+    sai com ``dv_verificado=False``, sem forjar o mapeamento alfanumérico. Qualquer outra
+    forma levanta ``ChaveDeRotaInvalida``.
+    """
+    if _eh_chave_de_leiaute(valor):
+        return Chave(f"{_LITERAL_CHAVE}{valor}", _LEIAUTE_DE_ORIGEM)
+    if Chave.cabe_no_leiaute(valor, Leiaute.V1_02):
+        return Chave(f"{_LITERAL_CHAVE}{valor}", Leiaute.V1_02)
+    raise ChaveDeRotaInvalida(valor)
 
 
 @dataclass(frozen=True)
