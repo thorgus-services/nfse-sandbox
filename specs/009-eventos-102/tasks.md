@@ -110,7 +110,7 @@ explícita (`@versao` do documento); nada rebaixa 1.02 a 1.01 nem forja `E####`/
     reabrir o banco (`montar()` duas vezes) devolve o evento 1.02 na consulta com a versão preservada.
     Manter a regressão 1.00/1.01 ponta a ponta verde.
 
-- [ ] **T06:** Documentar a decisão do DV alfanumérico no fluxo de evento (AD-3)
+- [x] **T06:** Documentar a decisão do DV alfanumérico no fluxo de evento (AD-3)
   - **Files:** `docs/baseline.md`, `docs/notas-implementacao.md`
   - **Acceptance:** Em `docs/baseline.md` §3.5 (AD-3) acrescentar o braço do **fluxo de evento**:
     chave 1.02 com letras → forma aceita via `ids.Chave.cabe_no_leiaute`, DV não verificável
